@@ -1,16 +1,28 @@
 const express = require('express');
 const router = express.Router();
-const { createOS, getOSs, updateOSStatus } = require('../controllers/osController');
+
+// Imports from Controller
+const { createOS, getOSs, updateOSStatus, getOSById, proxyOsFile } = require('../controllers/osController');
+
+// ✅ CORRECT: Only ONE line importing all functions from authMiddleware
 const { protect, isAprovador } = require('../middleware/authMiddleware');
+
+// Imports from Middleware
 const upload = require('../middleware/uploadMiddleware');
 
-// Rota para criar e listar OSs
+// Route to create and list OSs
 router.route('/')
-  .post(protect, upload.single('osFile'), createOS) // Rota protegida com upload
-  .get(protect, getOSs); // Rota protegida
+  .post(protect, upload.single('osFile'), createOS)
+  .get(protect, getOSs);
 
-// Rota para aprovar/reprovar OS
+// Route to get a specific OS by ID
+router.route('/:id').get(protect, getOSById);
+
+// Route to approve/reject an OS
 router.route('/:id/status')
-  .put(protect, isAprovador, updateOSStatus); // Protegida E restrita a aprovadores
+  .put(protect, isAprovador, updateOSStatus);
+
+// Route for the file proxy
+router.route('/file-proxy').get(protect, proxyOsFile);
 
 module.exports = router;

@@ -45,4 +45,4 @@ const isAprovador = (req, res, next) => {
     }
 };
 
-module.exports = { protect };
+module.exports = { protect, isAprovador };
