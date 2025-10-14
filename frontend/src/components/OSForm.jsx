@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { toast } from 'react-toastify'; // Importamos o toast
 
 const OSForm = () => {
   const [title, setTitle] = useState('');
@@ -11,7 +12,7 @@ const OSForm = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!title || !file) {
-      alert('Por favor, preencha o título e selecione um arquivo.');
+      toast.warn('Por favor, preencha o título e selecione um arquivo.');
       return;
     }
 
@@ -26,50 +27,63 @@ const OSForm = () => {
           'Content-Type': 'multipart/form-data',
         },
       });
-      alert('OS criada com sucesso!');
+      toast.success('OS criada com sucesso!');
       navigate('/dashboard');
     } catch (error) {
-      alert('Falha ao criar a OS. Tente novamente.');
+      toast.error('Falha ao criar a OS. Tente novamente.');
       console.error(error);
     } finally {
       setLoading(false);
     }
   };
 
-  const formStyle = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-    maxWidth: '500px',
-    margin: '2rem auto',
-    padding: '2rem',
-    background: 'white',
-    borderRadius: '8px',
-    boxShadow: '0 4px 8px rgba(0,0,0,0.1)',
-  };
-  const inputStyle = { padding: '0.8rem', border: '1px solid #ccc', borderRadius: '4px', fontSize: '1rem' };
-  const buttonStyle = { padding: '0.8rem', border: 'none', borderRadius: '4px', background: '#28a745', color: 'white', fontSize: '1rem', cursor: 'pointer', fontWeight: 'bold' };
-  
   return (
-    <form onSubmit={handleSubmit} style={formStyle}>
-      <input
-        type="text"
-        placeholder="Título da OS"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        style={inputStyle}
-        required
-      />
-      <input
-        type="file"
-        onChange={(e) => setFile(e.target.files[0])}
-        style={inputStyle}
-        required
-      />
-      <button type="submit" disabled={loading} style={{...buttonStyle, background: loading ? '#ccc' : '#28a745'}}>
-        {loading ? 'Enviando...' : 'Enviar OS'}
-      </button>
-    </form>
+    // Card do formulário
+    <div className="w-full max-w-lg p-8 mx-auto space-y-6 bg-white rounded-lg shadow-md">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Campo de Título */}
+        <div>
+          <label htmlFor="title" className="block text-sm font-medium text-gray-700">
+            Título da Ordem de Serviço
+          </label>
+          <input
+            id="title"
+            name="title"
+            type="text"
+            required
+            className="w-full px-3 py-2 mt-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+        
+        {/* Campo de Upload de Arquivo */}
+        <div>
+          <label htmlFor="osFile" className="block text-sm font-medium text-gray-700">
+            Anexar Documento (PDF, DOCX, Imagem)
+          </label>
+          <input
+            id="osFile"
+            name="osFile"
+            type="file"
+            required
+            className="w-full px-3 py-2 mt-1 text-gray-700 border border-gray-300 rounded-md file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+            onChange={(e) => setFile(e.target.files[0])}
+          />
+        </div>
+        
+        {/* Botão de Enviar */}
+        <div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full px-4 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 transition-colors"
+          >
+            {loading ? 'Enviando...' : 'Enviar OS'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 

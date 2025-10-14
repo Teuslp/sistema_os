@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import api from "../services/api.js";
 import Navbar from "../components/Navbar.jsx";
+import { toast } from 'react-toastify';
 
 const OSDetailPage = () => {
   const { id } = useParams();
@@ -35,7 +36,7 @@ const OSDetailPage = () => {
     if (newStatus === "Reprovada") {
       rejectionReason = window.prompt("Por favor, insira a justificativa para a reprovação:");
       if (!rejectionReason) {
-        alert("A justificativa é obrigatória para reprovar.");
+        toast.info('A justificativa é obrigatória para reprovar. Ação cancelada.');
         return;
       }
     }
@@ -43,10 +44,10 @@ const OSDetailPage = () => {
     setIsSubmitting(true);
     try {
       await api.put(`/os/${id}/status`, { status: newStatus, rejectionReason });
-      alert(`OS ${newStatus.toLowerCase()} com sucesso!`);
+      toast.success(`OS ${newStatus.toLowerCase()} com sucesso!`);
       navigate("/dashboard");
     } catch (err) {
-      alert("Ocorreu um erro ao atualizar a OS.");
+      toast.error('Ocorreu um erro ao atualizar a OS.');
       console.error(err);
     } finally {
       setIsSubmitting(false);
