@@ -5,36 +5,38 @@ const axios = require('axios');
 
 const createOS = asyncHandler(async (req, res) => {
     const { title } = req.body;
-
     if (!title || !req.file) {
         res.status(400);
         throw new Error('Título e arquivo são obrigatórios.');
     }
-
-    // Pega a URL da transformação "eager" (a versão em PDF).
-    // O Cloudinary a coloca em um array 'eager'. Usamos a primeira posição.
-    // Se a transformação falhar por algum motivo, usamos a URL original como um fallback seguro.
-    const fileUrl = req.file.eager && req.file.eager[0]
-        ? req.file.eager[0].secure_url
-        : req.file.path;
-
+    const fileUrl = req.file.eager && req.file.eager[0] ? req.file.eager[0].secure_url : req.file.path;
     const os = await OS.create({
         title,
-        fileUrl: fileUrl, // Salva a URL correta do PDF
+        fileUrl: fileUrl,
         cloudinary_id: req.file.filename,
         solicitante: req.user._id,
     });
-
     res.status(201).json(os);
 });
 
+// =============================================================
+// A CORREÇÃO ESTÁ DENTRO DESTA FUNÇÃO
+// =============================================================
 const getOSs = asyncHandler(async (req, res) => {
-    let osList;
+    let query;
+
+    // Se o usuário for 'aprovador', ele vê apenas as OSs com status 'Pendente'.
     if (req.user.role === 'aprovador') {
-        osList = await OS.find({ status: 'Pendente' }).populate('solicitante', 'name email');
+        query = { status: 'Pendente' };
     } else {
-        osList = await OS.find({ solicitante: req.user._id }).populate('solicitante', 'name email');
+        // Se for 'solicitante', ele vê todas as suas próprias OSs, independentemente do status.
+        query = { solicitante: req.user._id };
     }
+
+    const osList = await OS.find(query)
+        .populate('solicitante', 'name email')
+        .sort({ createdAt: -1 }); // Ordena pelas mais recentes
+
     res.status(200).json(osList);
 });
 
@@ -77,11 +79,7 @@ const proxyOsFile = asyncHandler(async (req, res) => {
             res.status(400);
             throw new Error('URL do arquivo não fornecida');
         }
-        const response = await axios({
-            method: 'GET',
-            url: url,
-            responseType: 'stream',
-        });
+        const response = await axios({ method: 'GET', url: url, responseType: 'stream' });
         res.setHeader('Content-Type', 'application/pdf');
         response.data.pipe(res);
     } catch (error) {
@@ -90,10 +88,19 @@ const proxyOsFile = asyncHandler(async (req, res) => {
     }
 });
 
+const getHistoryOSs = asyncHandler(async (req, res) => {
+    const historyList = await OS.find({ status: { $in: ['Aprovada', 'Reprovada'] } })
+        .populate('solicitante', 'name email')
+        .populate('aprovador', 'name email')
+        .sort({ updatedAt: -1 });
+    res.status(200).json(historyList);
+});
+
 module.exports = {
     createOS,
     getOSs,
     updateOSStatus,
     getOSById,
     proxyOsFile,
+    getHistoryOSs,
 };
