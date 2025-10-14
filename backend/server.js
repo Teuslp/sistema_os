@@ -4,6 +4,7 @@ const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db'); 
 const userRoutes = require('./routes/userRoutes');
+const osRoutes = require('./routes/osRoutes');
 
 // Carrega as variáveis de ambiente do arquivo .env
 dotenv.config();
@@ -18,6 +19,7 @@ const app = express();
 app.use(cors()); 
 app.use(express.json()); 
 app.use('/api/users', userRoutes);
+app.use('/api/os', osRoutes);
 
 // Rota de teste inicial
 app.get('/', (req, res) => {
