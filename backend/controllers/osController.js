@@ -100,11 +100,27 @@ const proxyOsFile = asyncHandler(async (req, res) => {
 });
 
 const getHistoryOSs = asyncHandler(async (req, res) => {
-    const historyList = await OS.find({ status: { $in: ['Aprovada', 'Reprovada'] } })
+    const page = parseInt(req.query.page) || 1; // Pega o número da página da URL, padrão é 1
+    const limit = 10; // Define quantos itens por página
+    const skip = (page - 1) * limit; // Calcula quantos documentos pular
+
+    const query = { status: { $in: ['Aprovada', 'Reprovada'] } };
+
+    // Faz duas chamadas ao banco: uma para contar o total e outra para buscar os itens da página
+    const totalItems = await OS.countDocuments(query);
+    const historyList = await OS.find(query)
         .populate('solicitante', 'name email')
         .populate('aprovador', 'name email')
-        .sort({ updatedAt: -1 });
-    res.status(200).json(historyList);
+        .sort({ updatedAt: -1 })
+        .limit(limit)
+        .skip(skip);
+
+    // Retorna um objeto com os dados e as informações de paginação
+    res.status(200).json({
+        historyList,
+        currentPage: page,
+        totalPages: Math.ceil(totalItems / limit),
+    });
 });
 
 // =============================================================

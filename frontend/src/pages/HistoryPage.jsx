@@ -4,19 +4,24 @@ import Navbar from '../components/Navbar.jsx';
 import { Link } from 'react-router-dom';
 
 const HistoryPage = () => {
+  // 1. NOVOS ESTADOS PARA PAGINAÇÃO
   const [historyList, setHistoryList] = useState([]);
-  const [filteredList, setFilteredList] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
 
+  // 2. useEffect AGORA DEPENDE DE 'currentPage'
   useEffect(() => {
     const fetchHistory = async () => {
       try {
         setLoading(true);
-        const response = await api.get('/os/historico');
-        setHistoryList(response.data);
-        setFilteredList(response.data); // Inicialmente, a lista filtrada é a lista completa
+        // A chamada à API agora envia o número da página
+        const response = await api.get(`/os/historico?page=${currentPage}`);
+        
+        // 3. ATUALIZA TODOS OS ESTADOS COM A RESPOSTA DO BACKEND
+        setHistoryList(response.data.historyList);
+        setTotalPages(response.data.totalPages);
         setError(null);
       } catch (err) {
         setError('Falha ao buscar o histórico de Ordens de Serviço.');
@@ -26,75 +31,90 @@ const HistoryPage = () => {
       }
     };
     fetchHistory();
-  }, []);
+  }, [currentPage]); // Re-executa a busca sempre que a página atual mudar
 
-  // Efeito para filtrar a lista sempre que o termo de busca mudar
-  useEffect(() => {
-    const results = historyList.filter(os =>
-      os.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      os.solicitante.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (os.aprovador && os.aprovador.name.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
-    setFilteredList(results);
-  }, [searchTerm, historyList]);
+  // 4. FUNÇÕES PARA MUDAR DE PÁGINA
+  const handleNextPage = () => {
+    setCurrentPage((prevPage) => Math.min(prevPage + 1, totalPages));
+  };
+
+  const handlePrevPage = () => {
+    setCurrentPage((prevPage) => Math.max(prevPage - 1, 1));
+  };
 
   return (
     <div className="min-h-screen bg-gray-100">
       <Navbar />
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
-          <div className="flex flex-col md:flex-row items-center justify-between pb-5 border-b border-gray-200">
-            <h1 className="text-3xl font-bold text-gray-900 mb-4 md:mb-0">Histórico de Ordens de Serviço</h1>
-            <input
-              type="text"
-              placeholder="Buscar por título, solicitante..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full md:w-1/3 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-            />
+          <div className="pb-5 border-b border-gray-200">
+            <h1 className="text-3xl font-bold text-gray-900">Histórico de Ordens de Serviço</h1>
           </div>
 
           <div className="mt-8">
             {loading && <p className="text-center text-gray-500">Carregando...</p>}
             {error && <p className="text-center text-red-500">{error}</p>}
             
-            {!loading && filteredList.length === 0 && (
+            {!loading && historyList.length === 0 && (
               <p className="text-center text-lg text-gray-600">Nenhum registro encontrado no histórico.</p>
             )}
 
-            {!loading && filteredList.length > 0 && (
-              <div className="overflow-x-auto bg-white rounded-lg shadow">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Título</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solicitante</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data de Conclusão</th>
-                      <th scope="col" className="relative px-6 py-3"><span className="sr-only">Ver</span></th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {filteredList.map((os) => (
-                      <tr key={os._id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{os.title}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{os.solicitante.name}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                              os.status === 'Aprovada' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                            }`}>
-                            {os.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(os.updatedAt).toLocaleDateString()}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <Link to={`/os/${os._id}`} className="text-blue-600 hover:text-blue-900">Ver Detalhes</Link>
-                        </td>
+            {!loading && historyList.length > 0 && (
+              <>
+                <div className="overflow-x-auto bg-white rounded-lg shadow">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Título</th>
+                        <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solicitante</th>
+                        <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data de Conclusão</th>
+                        <th scope="col" className="relative px-6 py-3"><span className="sr-only">Ver</span></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {historyList.map((os) => (
+                        <tr key={os._id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{os.title}</td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{os.solicitante.name}</td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                os.status === 'Aprovada' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                              }`}>
+                              {os.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(os.updatedAt).toLocaleDateString()}</td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <Link to={`/os/${os._id}`} className="text-blue-600 hover:text-blue-900">Ver Detalhes</Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* 5. SEÇÃO DE CONTROLES DE PAGINAÇÃO */}
+                <div className="mt-6 flex items-center justify-between">
+                  <button
+                    onClick={handlePrevPage}
+                    disabled={currentPage === 1}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-sm text-gray-700">
+                    Página <span className="font-medium">{currentPage}</span> de <span className="font-medium">{totalPages}</span>
+                  </span>
+                  <button
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
