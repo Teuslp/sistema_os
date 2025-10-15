@@ -82,12 +82,9 @@ const OSDetailPage = () => {
     expirationDate = completionDate.toLocaleDateString('pt-BR');
   }
 
-  // ====================================================================
-  // A CORREÇÃO CRÍTICA PARA O DEPLOY ESTÁ AQUI: Adiciona o token à URL
-  // ====================================================================
+  // Constrói a URL ABSOLUTA para o nosso endpoint de proxy no backend.
   const apiRoot = baseURL.replace('/api', ''); 
   const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}&token=${user.token}`;
-  const googleViewerUrl = `https://docs.google.com/gview?url=${encodeURIComponent(fileToProxy)}&embedded=true`;
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -103,6 +100,11 @@ const OSDetailPage = () => {
                 <p><strong>Status:</strong> {os.status}</p>
                 <p><strong>Solicitante:</strong> {os.solicitante.name}</p>
                 <p><strong>Enviada em:</strong> {new Date(os.createdAt).toLocaleDateString()}</p>
+                {os.observation && (
+                  <div className="pt-2 mt-2 border-t">
+                    <p><strong>Observação:</strong> {os.observation}</p>
+                  </div>
+                )}
               </div>
             </div>
 
