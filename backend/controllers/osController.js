@@ -13,10 +13,10 @@ const createOS = asyncHandler(async (req, res) => {
     const fileUrl = req.file.eager && req.file.eager[0] ? req.file.eager[0].secure_url : req.file.path;
     const os = await OS.create({
         title,
-        fileUrl: fileUrl,
+        fileUrl: req.file.path,
         cloudinary_id: req.file.filename,
         solicitante: req.user._id,
-        observation: observation,
+        observation,
     });
     if (os) {
         const approvers = await User.find({ role: 'aprovador' });

@@ -87,6 +87,7 @@ const OSDetailPage = () => {
   // ====================================================================
   const apiRoot = baseURL.replace('/api', ''); 
   const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}&token=${user.token}`;
+  const googleViewerUrl = `https://docs.google.com/gview?url=${encodeURIComponent(fileToProxy)}&embedded=true`;
 
   return (
     <div className="min-h-screen bg-gray-100">
