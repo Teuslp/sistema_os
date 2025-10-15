@@ -19,24 +19,14 @@ const createOS = asyncHandler(async (req, res) => {
     res.status(201).json(os);
 });
 
-// =============================================================
-// A CORREÇÃO ESTÁ DENTRO DESTA FUNÇÃO
-// =============================================================
 const getOSs = asyncHandler(async (req, res) => {
     let query;
-
-    // Se o usuário for 'aprovador', ele vê apenas as OSs com status 'Pendente'.
     if (req.user.role === 'aprovador') {
         query = { status: 'Pendente' };
     } else {
-        // Se for 'solicitante', ele vê todas as suas próprias OSs, independentemente do status.
         query = { solicitante: req.user._id };
     }
-
-    const osList = await OS.find(query)
-        .populate('solicitante', 'name email')
-        .sort({ createdAt: -1 }); // Ordena pelas mais recentes
-
+    const osList = await OS.find(query).populate('solicitante', 'name email').sort({ createdAt: -1 });
     res.status(200).json(osList);
 });
 
@@ -96,6 +86,34 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
     res.status(200).json(historyList);
 });
 
+// =============================================================
+// NOVA FUNÇÃO PARA AS ESTATÍSTICAS (KPIs)
+// =============================================================
+const getOSStats = asyncHandler(async (req, res) => {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    try {
+        const stats = await OS.aggregate([
+            {
+                $facet: {
+                    "pendingCount": [{ $match: { status: 'Pendente' } }, { $count: 'total' }],
+                    "approvedLast30Days": [{ $match: { status: 'Aprovada', updatedAt: { $gte: thirtyDaysAgo } } }, { $count: 'total' }],
+                    "reprovedLast30Days": [{ $match: { status: 'Reprovada', updatedAt: { $gte: thirtyDaysAgo } } }, { $count: 'total' }]
+                }
+            }
+        ]);
+        const responseStats = {
+            pendingCount: stats[0].pendingCount[0] ? stats[0].pendingCount[0].total : 0,
+            approvedLast30Days: stats[0].approvedLast30Days[0] ? stats[0].approvedLast30Days[0].total : 0,
+            reprovedLast30Days: stats[0].reprovedLast30Days[0] ? stats[0].reprovedLast30Days[0].total : 0,
+        };
+        res.status(200).json(responseStats);
+    } catch (error) {
+        res.status(500);
+        throw new Error('Não foi possível calcular as estatísticas.');
+    }
+});
+
 module.exports = {
     createOS,
     getOSs,
@@ -103,4 +121,5 @@ module.exports = {
     getOSById,
     proxyOsFile,
     getHistoryOSs,
+    getOSStats, 
 };

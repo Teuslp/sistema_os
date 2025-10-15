@@ -1,20 +1,20 @@
 const express = require('express');
 const router = express.Router();
 
-// 1. ATUALIZE A LINHA DE IMPORTAÇÃO
-const { createOS, getOSs, updateOSStatus, getOSById, proxyOsFile, getHistoryOSs } = require('../controllers/osController');
+const { createOS, getOSs, updateOSStatus, getOSById, proxyOsFile, getHistoryOSs, getOSStats } = require('../controllers/osController');
 const { protect, isAprovador } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
-// Rota para criar (POST) e listar OSs pendentes (GET)
 router.route('/')
   .post(protect, upload.single('osFile'), createOS)
   .get(protect, getOSs);
 
-// =============================================================
-// 2. NOVA ROTA PARA O HISTÓRICO
-// =============================================================
 router.route('/historico').get(protect, getHistoryOSs);
+
+// =============================================================
+// NOVA ROTA PARA AS ESTATÍSTICAS (Protegida e só para Aprovadores)
+// =============================================================
+router.route('/stats').get(protect, isAprovador, getOSStats);
 
 router.route('/:id').get(protect, getOSById);
 
