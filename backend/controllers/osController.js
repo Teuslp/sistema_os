@@ -10,7 +10,6 @@ const createOS = asyncHandler(async (req, res) => {
         res.status(400);
         throw new Error('Título e arquivo são obrigatórios.');
     }
-    const fileUrl = req.file.eager && req.file.eager[0] ? req.file.eager[0].secure_url : req.file.path;
     const os = await OS.create({
         title,
         fileUrl: req.file.path,
@@ -28,7 +27,6 @@ const createOS = asyncHandler(async (req, res) => {
             });
         });
     }
-
     res.status(201).json(os);
 });
 
@@ -66,7 +64,6 @@ const updateOSStatus = asyncHandler(async (req, res) => {
             link: `/os/${os._id}`,
         });
     }
-
     res.status(200).json(updatedOS);
 });
 
@@ -83,6 +80,9 @@ const getOSById = asyncHandler(async (req, res) => {
     res.status(200).json(os);
 });
 
+// =============================================================
+// A CORREÇÃO CRÍTICA ESTÁ AQUI
+// =============================================================
 const proxyOsFile = asyncHandler(async (req, res) => {
     try {
         const { url } = req.query;
@@ -90,8 +90,15 @@ const proxyOsFile = asyncHandler(async (req, res) => {
             res.status(400);
             throw new Error('URL do arquivo não fornecida');
         }
-        const response = await axios({ method: 'GET', url: url, responseType: 'stream' });
-        res.setHeader('Content-Type', 'application/pdf');
+        const response = await axios({
+            method: 'GET',
+            url: url,
+            responseType: 'stream',
+        });
+
+        // Repassa o Content-Type original do Cloudinary para o navegador
+        res.setHeader('Content-Type', response.headers['content-type']);
+
         response.data.pipe(res);
     } catch (error) {
         console.error('Erro no proxy do arquivo:', error);
@@ -100,13 +107,10 @@ const proxyOsFile = asyncHandler(async (req, res) => {
 });
 
 const getHistoryOSs = asyncHandler(async (req, res) => {
-    const page = parseInt(req.query.page) || 1; // Pega o número da página da URL, padrão é 1
-    const limit = 10; // Define quantos itens por página
-    const skip = (page - 1) * limit; // Calcula quantos documentos pular
-
+    const page = parseInt(req.query.page) || 1;
+    const limit = 10;
+    const skip = (page - 1) * limit;
     const query = { status: { $in: ['Aprovada', 'Reprovada'] } };
-
-    // Faz duas chamadas ao banco: uma para contar o total e outra para buscar os itens da página
     const totalItems = await OS.countDocuments(query);
     const historyList = await OS.find(query)
         .populate('solicitante', 'name email')
@@ -114,8 +118,6 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
         .sort({ updatedAt: -1 })
         .limit(limit)
         .skip(skip);
-
-    // Retorna um objeto com os dados e as informações de paginação
     res.status(200).json({
         historyList,
         currentPage: page,
@@ -123,9 +125,6 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
     });
 });
 
-// =============================================================
-// NOVA FUNÇÃO PARA AS ESTATÍSTICAS (KPIs)
-// =============================================================
 const getOSStats = asyncHandler(async (req, res) => {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
