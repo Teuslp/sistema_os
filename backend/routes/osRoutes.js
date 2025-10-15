@@ -17,6 +17,6 @@ router.route('/file-proxy').get(protect, proxyOsFile);
 router.route('/:id').get(protect, getOSById);
 
 router.route('/:id/status')
-  .put(protect, isAprovador, updateOSUSs);
+  .put(protect, isAprovador, updateOSStatus);
 
 module.exports = router;
