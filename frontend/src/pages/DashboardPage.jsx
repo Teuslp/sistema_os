@@ -31,7 +31,7 @@ const DashboardPage = () => {
     // Fundo cinza claro para toda a página
     <div className="min-h-screen bg-gray-100">
       <Navbar />
-      
+
       {/* Container principal */}
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
@@ -54,7 +54,7 @@ const DashboardPage = () => {
           <div className="mt-8">
             {loading && <p className="text-center text-gray-500">Carregando...</p>}
             {error && <p className="text-center text-red-500">{error}</p>}
-            
+
             {!loading && osList.length === 0 && (
               <div className="text-center">
                 <p className="text-lg text-gray-600">Nenhuma Ordem de Serviço encontrada.</p>
@@ -68,9 +68,8 @@ const DashboardPage = () => {
                   <div className="p-4 bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 border border-gray-200">
                     <div className="flex items-center justify-between">
                       <p className="text-lg font-semibold text-gray-800">{os.title}</p>
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                          os.status === 'Pendente' ? 'bg-yellow-100 text-yellow-800' :
-                          os.status === 'Aprovada' ? 'bg-green-100 text-green-800' :
+                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${os.status === 'Pendente' ? 'bg-yellow-100 text-yellow-800' :
+                        os.status === 'Aprovada' ? 'bg-green-100 text-green-800' :
                           'bg-red-100 text-red-800'
                         }`}>
                         {os.status}
@@ -79,6 +78,13 @@ const DashboardPage = () => {
                     <p className="mt-2 text-sm text-gray-600">
                       Solicitante: <span className="font-medium">{os.solicitante.name}</span>
                     </p>
+                    {os.status === 'Reprovada' && os.rejectionReason && (
+                      <div className="mt-3 pt-3 border-t border-gray-200">
+                        <p className="text-sm text-red-700">
+                          <strong>Motivo da Reprovação:</strong> {os.rejectionReason}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </Link>
               ))}
