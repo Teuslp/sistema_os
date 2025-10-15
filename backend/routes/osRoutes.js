@@ -9,15 +9,14 @@ router.route('/')
   .post(protect, upload.single('osFile'), createOS)
   .get(protect, getOSs);
 
-router.route('/historico').get(protect, getHistoryOSs);
 
+router.route('/historico').get(protect, getHistoryOSs);
 router.route('/stats').get(protect, isAprovador, getOSStats);
+router.route('/file-proxy').get(protect, proxyOsFile);
 
 router.route('/:id').get(protect, getOSById);
 
 router.route('/:id/status')
-  .put(protect, isAprovador, updateOSStatus);
-
-router.route('/file-proxy').get(protect, proxyOsFile);
+  .put(protect, isAprovador, updateOSUSs);
 
 module.exports = router;
