@@ -11,9 +11,6 @@ router.route('/')
 
 router.route('/historico').get(protect, getHistoryOSs);
 
-// =============================================================
-// NOVA ROTA PARA AS ESTATÍSTICAS (Protegida e só para Aprovadores)
-// =============================================================
 router.route('/stats').get(protect, isAprovador, getOSStats);
 
 router.route('/:id').get(protect, getOSById);

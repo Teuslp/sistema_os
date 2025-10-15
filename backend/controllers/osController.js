@@ -1,10 +1,11 @@
 const asyncHandler = require('express-async-handler');
 const OS = require('../models/osModel');
 const User = require('../models/userModel');
+const Notification = require('../models/notificationModel');
 const axios = require('axios');
 
 const createOS = asyncHandler(async (req, res) => {
-    const { title, observation  } = req.body;
+    const { title, observation } = req.body;
     if (!title || !req.file) {
         res.status(400);
         throw new Error('Título e arquivo são obrigatórios.');
@@ -17,6 +18,17 @@ const createOS = asyncHandler(async (req, res) => {
         solicitante: req.user._id,
         observation: observation,
     });
+    if (os) {
+        const approvers = await User.find({ role: 'aprovador' });
+        approvers.forEach(async (approver) => {
+            await Notification.create({
+                user: approver._id,
+                message: `Nova OS "${os.title}" criada por ${req.user.name} está aguardando aprovação.`,
+                link: `/os/${os._id}`,
+            });
+        });
+    }
+
     res.status(201).json(os);
 });
 
@@ -47,6 +59,14 @@ const updateOSStatus = asyncHandler(async (req, res) => {
     os.rejectionReason = rejectionReason || '';
     os.aprovador = req.user._id;
     const updatedOS = await os.save();
+    if (updatedOS) {
+        await Notification.create({
+            user: os.solicitante,
+            message: `Sua OS "${os.title}" foi ${status.toLowerCase()}.`,
+            link: `/os/${os._id}`,
+        });
+    }
+
     res.status(200).json(updatedOS);
 });
 
@@ -122,5 +142,5 @@ module.exports = {
     getOSById,
     proxyOsFile,
     getHistoryOSs,
-    getOSStats, 
+    getOSStats,
 };

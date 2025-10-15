@@ -4,7 +4,8 @@ const cors = require('cors');
 const connectDB = require('./config/db');
 const userRoutes = require('./routes/userRoutes');
 const osRoutes = require('./routes/osRoutes');
-const { errorHandler } = require('./middleware/errorMiddleware'); 
+const notificationRoutes = require('./routes/notificationRoutes'); // 1. IMPORTE AS NOVAS ROTAS
+const { errorHandler } = require('./middleware/errorMiddleware');
 
 dotenv.config();
 
@@ -18,10 +19,8 @@ app.use(express.json());
 // === ROTAS DA API ===
 app.use('/api/users', userRoutes);
 app.use('/api/os', osRoutes);
+app.use('/api/notifications', notificationRoutes); 
 
-// =========================================================================
-// 2. ADICIONE O MIDDLEWARE DE ERRO AQUI. DEVE SER O ÚLTIMO MIDDLEWARE.
-// =========================================================================
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
