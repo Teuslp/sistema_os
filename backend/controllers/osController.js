@@ -4,7 +4,7 @@ const User = require('../models/userModel');
 const axios = require('axios');
 
 const createOS = asyncHandler(async (req, res) => {
-    const { title } = req.body;
+    const { title, observation  } = req.body;
     if (!title || !req.file) {
         res.status(400);
         throw new Error('Título e arquivo são obrigatórios.');
@@ -15,6 +15,7 @@ const createOS = asyncHandler(async (req, res) => {
         fileUrl: fileUrl,
         cloudinary_id: req.file.filename,
         solicitante: req.user._id,
+        observation: observation,
     });
     res.status(201).json(os);
 });

@@ -15,6 +15,15 @@ const osSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  observation: {
+    type: String,
+  },
+
+  solicitante: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+    ref: 'User',
+  },
   // O ID do arquivo no Cloudinary, para podermos deletá-lo depois
   cloudinary_id: {
     type: String,
