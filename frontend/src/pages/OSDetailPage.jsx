@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { baseURL } from '../services/api.js'; // Importa a baseURL que configuramos
 import Navbar from '../components/Navbar.jsx';
 import Modal from '../components/Modal.jsx';
 import { toast } from 'react-toastify';
@@ -78,9 +78,16 @@ const OSDetailPage = () => {
   let expirationDate = null;
   if ((os.status === 'Aprovada' || os.status === 'Reprovada') && os.fileUrl) {
     const completionDate = new Date(os.updatedAt);
-    completionDate.setDate(completionDate.getDate() + 180); // Adiciona 180 dias
+    completionDate.setDate(completionDate.getDate() + 180);
     expirationDate = completionDate.toLocaleDateString('pt-BR');
   }
+
+  // =============================================================
+  // A CORREÇÃO CRÍTICA PARA O DEPLOY ESTÁ AQUI
+  // =============================================================
+  // Constrói a URL ABSOLUTA para o nosso endpoint de proxy no backend.
+  const apiRoot = baseURL.replace('/api', ''); 
+  const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}`;
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -88,7 +95,6 @@ const OSDetailPage = () => {
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
-          {/* Coluna da Esquerda: Detalhes e Ações */}
           <div className="md:col-span-1 space-y-6">
             <h1 className="text-3xl font-bold text-gray-900">Detalhes da OS</h1>
             <div className="p-6 bg-white rounded-lg shadow-md border border-gray-200">
@@ -97,11 +103,9 @@ const OSDetailPage = () => {
                 <p><strong>Status:</strong> {os.status}</p>
                 <p><strong>Solicitante:</strong> {os.solicitante.name}</p>
                 <p><strong>Enviada em:</strong> {new Date(os.createdAt).toLocaleDateString()}</p>
-                {os.observation && <p><strong>Observação:</strong> {os.observation}</p>}
               </div>
             </div>
 
-            {/* Card de Alerta com a Justificativa de Reprovação */}
             {os.status === 'Reprovada' && os.rejectionReason && (
               <div className="p-4 bg-red-50 border-l-4 border-red-400 rounded-r-lg">
                 <div className="flex">
@@ -120,7 +124,6 @@ const OSDetailPage = () => {
               </div>
             )}
 
-            {/* NOVO: CARD DE AVISO DE EXPIRAÇÃO DO ARQUIVO */}
             {expirationDate && (
               <div className="p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-lg">
                 <div className="flex">
@@ -139,23 +142,14 @@ const OSDetailPage = () => {
               </div>
             )}
 
-            {/* Ações do Aprovador */}
             {user.role === 'aprovador' && os.status === 'Pendente' && (
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Ações</h2>
                 <div className="flex space-x-4">
-                  <button
-                    onClick={() => handleUpdateStatus('Aprovada')}
-                    disabled={isSubmitting}
-                    className="flex-1 px-4 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 transition-colors"
-                  >
+                  <button onClick={() => handleUpdateStatus('Aprovada')} disabled={isSubmitting} className="flex-1 px-4 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 transition-colors">
                     {isSubmitting ? 'Processando...' : 'Aprovar'}
                   </button>
-                  <button
-                    onClick={() => setIsModalOpen(true)}
-                    disabled={isSubmitting}
-                    className="flex-1 px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400 transition-colors"
-                  >
+                  <button onClick={() => setIsModalOpen(true)} disabled={isSubmitting} className="flex-1 px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400 transition-colors">
                     Reprovar
                   </button>
                 </div>
@@ -163,34 +157,21 @@ const OSDetailPage = () => {
             )}
           </div>
           
-          {/* Coluna da Direita: Visualizador do Documento */}
           <div className="md:col-span-2">
-            <h2 className="text-3xl font-bold text-gray-900 mb-6">Visualização do Documento</h2>
-            {os.fileUrl ? (
-              <div>
-                <div className="w-full h-[85vh] bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
-                  <iframe
-                    src={os.fileUrl}
-                    className="w-full h-full border-none"
-                    title="Visualizador de OS"
-                  >
-                    <p>Seu navegador não suporta a visualização de PDFs.</p>
-                  </iframe>
-                </div>
+            <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+              <div className="p-4 border-b border-gray-200">
+                <h2 className="text-xl font-bold text-gray-900">Visualização do Documento</h2>
               </div>
-            ) : (
-              <div className="flex items-center justify-center w-full h-[85vh] bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-                <div className="text-center">
-                  <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-                  </svg>
-                  <h3 className="mt-2 text-lg font-medium text-gray-900">Arquivo Arquivado</h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Este documento já ultrapassou o tempo de vida de 180 dias e não está mais disponível.
-                  </p>
-                </div>
+              <div className="w-full h-[80vh]">
+                <iframe
+                  src={fileToLoad}
+                  className="w-full h-full border-none"
+                  title="Visualizador de OS"
+                >
+                  <p>Seu navegador não suporta a visualização de PDFs.</p>
+                </iframe>
               </div>
-            )}
+            </div>
           </div>
         </div>
       </main>
@@ -205,18 +186,10 @@ const OSDetailPage = () => {
             required
           />
           <div className="flex justify-end space-x-4 pt-2">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400"
-            >
+            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">
               Cancelar
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400"
-            >
+            <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400">
               {isSubmitting ? 'Enviando...' : 'Confirmar Reprovação'}
             </button>
           </div>
