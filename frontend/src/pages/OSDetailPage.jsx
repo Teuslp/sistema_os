@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import api, { baseURL } from '../services/api.js'; // Importa a baseURL que configuramos
+import api, { baseURL } from '../services/api.js';
 import Navbar from '../components/Navbar.jsx';
 import Modal from '../components/Modal.jsx';
 import { toast } from 'react-toastify';
 
 const OSDetailPage = () => {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user } = useAuth(); // Usamos o hook para ter acesso ao usuário e ao token
   const navigate = useNavigate();
   const [os, setOs] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -56,7 +56,7 @@ const OSDetailPage = () => {
     handleUpdateStatus('Reprovada', rejectionReason);
   };
 
-  if (loading || !os) {
+  if (loading || !os || !user) { // Adicionado '!user' para garantir que o token esteja disponível
     return (
       <div className="min-h-screen bg-gray-100">
         <Navbar />
@@ -82,12 +82,11 @@ const OSDetailPage = () => {
     expirationDate = completionDate.toLocaleDateString('pt-BR');
   }
 
-  // =============================================================
-  // A CORREÇÃO CRÍTICA PARA O DEPLOY ESTÁ AQUI
-  // =============================================================
-  // Constrói a URL ABSOLUTA para o nosso endpoint de proxy no backend.
+  // ====================================================================
+  // A CORREÇÃO CRÍTICA PARA O DEPLOY ESTÁ AQUI: Adiciona o token à URL
+  // ====================================================================
   const apiRoot = baseURL.replace('/api', ''); 
-  const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}`;
+  const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}&token=${user.token}`;
 
   return (
     <div className="min-h-screen bg-gray-100">
