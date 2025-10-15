@@ -80,9 +80,6 @@ const getOSById = asyncHandler(async (req, res) => {
     res.status(200).json(os);
 });
 
-// =============================================================
-// A CORREÇÃO CRÍTICA ESTÁ AQUI
-// =============================================================
 const proxyOsFile = asyncHandler(async (req, res) => {
     try {
         const { url } = req.query;
@@ -96,8 +93,9 @@ const proxyOsFile = asyncHandler(async (req, res) => {
             responseType: 'stream',
         });
 
-        // Repassa o Content-Type original do Cloudinary para o navegador
         res.setHeader('Content-Type', response.headers['content-type']);
+
+        res.setHeader('Content-Disposition', 'inline');
 
         response.data.pipe(res);
     } catch (error) {
