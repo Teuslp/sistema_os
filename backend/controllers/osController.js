@@ -80,6 +80,8 @@ const getOSById = asyncHandler(async (req, res) => {
     res.status(200).json(os);
 });
 
+// backend/controllers/osController.js
+
 const proxyOsFile = asyncHandler(async (req, res) => {
     try {
         const { url } = req.query;
@@ -87,20 +89,49 @@ const proxyOsFile = asyncHandler(async (req, res) => {
             res.status(400);
             throw new Error('URL do arquivo não fornecida');
         }
+
         const response = await axios({
             method: 'GET',
             url: url,
             responseType: 'stream',
         });
 
-        res.setHeader('Content-Type', response.headers['content-type']);
+        // =============================================================
+        // CORREÇÃO DEFINITIVA: CONTROLE TOTAL SOBRE A RESPOSTA
+        // =============================================================
 
-        res.setHeader('Content-Disposition', 'inline');
+        // 1. Escrevemos os cabeçalhos que queremos na resposta.
+        //    Isso garante que NENHUM outro cabeçalho indesejado seja enviado.
+        res.writeHead(200, {
+            'Content-Type': response.headers['content-type'],
+            'Content-Disposition': 'inline', // A instrução explícita para exibir
+        });
 
-        response.data.pipe(res);
+        // 2. Conectamos o fluxo de dados manualmente.
+        //    'data' -> evento disparado quando um pedaço do arquivo chega do Cloudinary
+        response.data.on('data', chunk => {
+            res.write(chunk); // Escrevemos esse pedaço na nossa resposta para o navegador
+        });
+
+        //    'end' -> evento disparado quando o arquivo foi completamente lido
+        response.data.on('end', () => {
+            res.end(); // Finalizamos a resposta, informando ao navegador que acabou
+        });
+        
+        //    'error' -> para o caso de haver algum problema no meio do caminho
+        response.data.on('error', (err) => {
+            console.error('Erro durante o stream do proxy:', err);
+            if (!res.headersSent) {
+                res.status(500).send('Erro ao processar o arquivo.');
+            }
+            res.end();
+        });
+
     } catch (error) {
-        console.error('Erro no proxy do arquivo:', error);
-        res.status(500).send('Não foi possível buscar o arquivo.');
+        console.error('Erro no proxy do arquivo:', error.message);
+        if (!res.headersSent) {
+           res.status(500).send('Não foi possível buscar o arquivo.');
+        }
     }
 });
 
