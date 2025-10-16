@@ -1,46 +1,32 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 
 const Modal = ({ isOpen, onClose, title, children }) => {
-  // Se o modal não estiver aberto, não renderiza nada.
-  if (!isOpen) {
-    return null;
-  }
+  if (!isOpen) return null;
 
   return (
-    // Fundo semi-transparente que cobre a tela inteira
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
-      onClick={onClose} // Permite fechar o modal clicando fora dele
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70"
+      onClick={onClose}
     >
-      {/* O "card" do modal */}
-      <div
-        className="relative w-full max-w-lg p-6 mx-4 bg-white rounded-lg shadow-xl"
-        onClick={(e) => e.stopPropagation()} // Impede que o clique dentro do card feche o modal
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.2 }}
+        className="relative w-full max-w-lg p-6 mx-4 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow-xl"
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabeçalho do Modal com Título e Botão de Fechar */}
-        <div className="flex items-start justify-between pb-4 border-b rounded-t">
-          <h3 className="text-xl font-semibold text-gray-900">
-            {title}
-          </h3>
-          <button
-            type="button"
-            className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ml-auto inline-flex justify-center items-center"
-            onClick={onClose}
-          >
-            {/* Ícone "X" para fechar */}
-            <svg className="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
-              <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
-            </svg>
-            <span className="sr-only">Fechar modal</span>
+        <div className="flex items-start justify-between pb-4 border-b border-[#2a2a2a]">
+          <h3 className="text-lg font-semibold text-gray-100">{title}</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-200 transition">
+            ✕
           </button>
         </div>
-
-        {/* Corpo do Modal (onde nosso formulário de justificativa entrará) */}
-        <div className="pt-6">
-          {children}
-        </div>
-      </div>
-    </div>
+        <div className="pt-4">{children}</div>
+      </motion.div>
+    </motion.div>
   );
 };
 

@@ -1,18 +1,15 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 
-const StatCard = ({ title, value, bgColorClass = 'bg-blue-500' }) => {
+const StatCard = ({ title, value }) => {
   return (
-    // O card principal
-    <div className="p-6 bg-white rounded-lg shadow-md border border-gray-200">
-      {/* Título do card */}
-      <h3 className="text-sm font-medium text-gray-500 truncate">
-        {title}
-      </h3>
-      {/* Valor (o número) */}
-      <p className="mt-1 text-4xl font-semibold text-gray-900">
-        {value}
-      </p>
-    </div>
+    <motion.div
+      whileHover={{ scale: 1.03 }}
+      className="p-6 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow text-gray-100"
+    >
+      <h3 className="text-sm font-medium text-gray-400">{title}</h3>
+      <p className="mt-2 text-4xl font-bold text-gray-100">{value}</p>
+    </motion.div>
   );
 };
 
