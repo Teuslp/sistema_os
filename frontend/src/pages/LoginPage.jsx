@@ -7,14 +7,12 @@ const LoginPage = () => {
   const { login } = useAuth();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
 
-  // Tornamos a função assíncrona com 'async' e 'await'
-  // para que 'isSubmitting' funcione corretamente com a chamada da API.
   const onSubmit = async (data) => {
     await login(data.email, data.password);
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[#0f0f0f] text-gray-100 font-inter">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-[#0f0f0f] text-gray-100 font-inter">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -83,6 +81,34 @@ const LoginPage = () => {
             )}
           </motion.button>
         </form>
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.4 }}
+        className="mt-8"
+      >
+        {/* Container externo: define o degradê e a animação */}
+        <div className="relative p-[2px] rounded-full bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-500 bg-[length:200%_200%] animate-gradient-pan">
+          {/* Container interno: define a cor de fundo para criar o efeito de borda */}
+          <div className="flex items-center space-x-2 bg-[#181818] px-4 py-2 rounded-full">
+            <a
+              href="https://www.linkedin.com/in/mateuslima2005/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center text-sm text-gray-400 hover:text-white transition-colors duration-300 group"
+            >
+              {/* Ícone do LinkedIn */}
+              <svg className="h-5 w-5 text-gray-400 group-hover:text-blue-400 transition-colors duration-300 mr-2" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
+              </svg>
+              <span className="font-medium">
+                Desenvolvedor
+              </span>
+            </a>
+          </div>
+        </div>
       </motion.div>
     </div>
   );
