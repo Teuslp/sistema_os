@@ -80,60 +80,31 @@ const getOSById = asyncHandler(async (req, res) => {
     res.status(200).json(os);
 });
 
-// backend/controllers/osController.js
-
 const proxyOsFile = asyncHandler(async (req, res) => {
-    try {
-        const { url } = req.query;
-        if (!url) {
-            res.status(400);
-            throw new Error('URL do arquivo não fornecida');
-        }
-
-        const response = await axios({
-            method: 'GET',
-            url: url,
-            responseType: 'stream',
-        });
-
-        // =============================================================
-        // CORREÇÃO DEFINITIVA: CONTROLE TOTAL SOBRE A RESPOSTA
-        // =============================================================
-
-        // 1. Escrevemos os cabeçalhos que queremos na resposta.
-        //    Isso garante que NENHUM outro cabeçalho indesejado seja enviado.
-        res.writeHead(200, {
-            'Content-Type': response.headers['content-type'],
-            'Content-Disposition': 'inline', // A instrução explícita para exibir
-        });
-
-        // 2. Conectamos o fluxo de dados manualmente.
-        //    'data' -> evento disparado quando um pedaço do arquivo chega do Cloudinary
-        response.data.on('data', chunk => {
-            res.write(chunk); // Escrevemos esse pedaço na nossa resposta para o navegador
-        });
-
-        //    'end' -> evento disparado quando o arquivo foi completamente lido
-        response.data.on('end', () => {
-            res.end(); // Finalizamos a resposta, informando ao navegador que acabou
-        });
-        
-        //    'error' -> para o caso de haver algum problema no meio do caminho
-        response.data.on('error', (err) => {
-            console.error('Erro durante o stream do proxy:', err);
-            if (!res.headersSent) {
-                res.status(500).send('Erro ao processar o arquivo.');
-            }
-            res.end();
-        });
-
-    } catch (error) {
-        console.error('Erro no proxy do arquivo:', error.message);
-        if (!res.headersSent) {
-           res.status(500).send('Não foi possível buscar o arquivo.');
-        }
+  try {
+    const { url } = req.query;
+    if (!url) {
+      return res.status(400).send('URL do arquivo não fornecida');
     }
+
+    const response = await axios.get(url, {
+      responseType: 'arraybuffer',
+    });
+
+    const contentType = response.headers['content-type'] || 'application/octet-stream';
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', 'inline'); 
+    res.send(response.data);
+
+  } catch (error) {
+    console.error('Erro no proxy do arquivo:', error.message);
+    if (!res.headersSent) {
+      res.status(500).send('Erro ao buscar o arquivo do Cloudinary.');
+    }
+  }
 });
+
 
 const getHistoryOSs = asyncHandler(async (req, res) => {
     const page = parseInt(req.query.page) || 1;
