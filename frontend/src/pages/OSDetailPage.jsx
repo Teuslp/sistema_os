@@ -8,7 +8,7 @@ import { toast } from 'react-toastify';
 
 const OSDetailPage = () => {
   const { id } = useParams();
-  const { user } = useAuth(); // Usamos o hook para ter acesso ao usuário e ao token
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [os, setOs] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,9 +37,7 @@ const OSDetailPage = () => {
     try {
       await api.put(`/os/${id}/status`, { status: newStatus, rejectionReason: reason });
       toast.success(`OS ${newStatus.toLowerCase()} com sucesso!`);
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 1500);
+      setTimeout(() => navigate('/dashboard'), 1500);
     } catch (err) {
       toast.error('Ocorreu um erro ao atualizar a OS.');
       console.error(err);
@@ -56,7 +54,7 @@ const OSDetailPage = () => {
     handleUpdateStatus('Reprovada', rejectionReason);
   };
 
-  if (loading || !os || !user) { // Adicionado '!user' para garantir que o token esteja disponível
+  if (loading || !os || !user) {
     return (
       <div className="min-h-screen bg-gray-100">
         <Navbar />
@@ -74,7 +72,7 @@ const OSDetailPage = () => {
     );
   }
 
-  // Lógica para calcular a data de expiração do arquivo
+  // Lógica para calcular a data de expiração
   let expirationDate = null;
   if ((os.status === 'Aprovada' || os.status === 'Reprovada') && os.fileUrl) {
     const completionDate = new Date(os.updatedAt);
@@ -82,16 +80,25 @@ const OSDetailPage = () => {
     expirationDate = completionDate.toLocaleDateString('pt-BR');
   }
 
-  // Constrói a URL ABSOLUTA para o nosso endpoint de proxy no backend.
-  const apiRoot = baseURL.replace('/api', ''); 
+  // Constrói URL do arquivo com proxy
+  const apiRoot = baseURL.replace('/api', '');
   const fileToLoad = `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}&token=${user.token}`;
+
+  // 🧩 LOGS DE DEPURAÇÃO
+  console.groupCollapsed('🔍 Debug OSDetailPage');
+  console.log('import.meta.env.VITE_API_URL:', import.meta.env.VITE_API_URL);
+  console.log('baseURL:', baseURL);
+  console.log('apiRoot:', apiRoot);
+  console.log('fileToLoad:', fileToLoad);
+  console.groupEnd();
 
   return (
     <div className="min-h-screen bg-gray-100">
       <Navbar />
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          
+
+          {/* Painel de informações */}
           <div className="md:col-span-1 space-y-6">
             <h1 className="text-3xl font-bold text-gray-900">Detalhes da OS</h1>
             <div className="p-6 bg-white rounded-lg shadow-md border border-gray-200">
@@ -110,37 +117,17 @@ const OSDetailPage = () => {
 
             {os.status === 'Reprovada' && os.rejectionReason && (
               <div className="p-4 bg-red-50 border-l-4 border-red-400 rounded-r-lg">
-                <div className="flex">
-                  <div className="flex-shrink-0">
-                    <svg className="h-5 w-5 text-red-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-sm font-bold text-red-800">Motivo da Reprovação</h3>
-                    <div className="mt-2 text-sm text-red-700">
-                      <p>{os.rejectionReason}</p>
-                    </div>
-                  </div>
-                </div>
+                <h3 className="font-bold text-red-800">Motivo da Reprovação</h3>
+                <p className="mt-2 text-red-700">{os.rejectionReason}</p>
               </div>
             )}
 
             {expirationDate && (
               <div className="p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-lg">
-                <div className="flex">
-                  <div className="flex-shrink-0">
-                    <svg className="h-5 w-5 text-yellow-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.487 0L14.86 11.7c.764 1.36-.217 3-1.743 3H6.883c-1.526 0-2.507-1.64-1.743-3L8.257 3.099zM10 13a1 1 0 100 2 1 1 0 000-2zm-1-8a1 1 112 0V7a1 1 0 11-2 0V5z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-sm font-bold text-yellow-800">Aviso de Exclusão de Arquivo</h3>
-                    <div className="mt-2 text-sm text-yellow-700">
-                      <p>Para otimização de armazenamento, este arquivo será permanentemente excluído em <span className="font-semibold">{expirationDate}</span>.</p>
-                    </div>
-                  </div>
-                </div>
+                <h3 className="font-bold text-yellow-800">Aviso de Exclusão</h3>
+                <p className="mt-2 text-yellow-700">
+                  Este arquivo será excluído em <strong>{expirationDate}</strong>.
+                </p>
               </div>
             )}
 
@@ -148,17 +135,26 @@ const OSDetailPage = () => {
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Ações</h2>
                 <div className="flex space-x-4">
-                  <button onClick={() => handleUpdateStatus('Aprovada')} disabled={isSubmitting} className="flex-1 px-4 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 transition-colors">
+                  <button
+                    onClick={() => handleUpdateStatus('Aprovada')}
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-2 font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:ring-2 focus:ring-green-500 disabled:bg-gray-400"
+                  >
                     {isSubmitting ? 'Processando...' : 'Aprovar'}
                   </button>
-                  <button onClick={() => setIsModalOpen(true)} disabled={isSubmitting} className="flex-1 px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400 transition-colors">
+                  <button
+                    onClick={() => setIsModalOpen(true)}
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:ring-2 focus:ring-red-500 disabled:bg-gray-400"
+                  >
                     Reprovar
                   </button>
                 </div>
               </div>
             )}
           </div>
-          
+
+          {/* Visualizador */}
           <div className="md:col-span-2">
             <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
               <div className="p-4 border-b border-gray-200">
@@ -177,21 +173,29 @@ const OSDetailPage = () => {
           </div>
         </div>
       </main>
-      
+
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Justificativa para Reprovação">
         <form onSubmit={handleReprovalSubmit} className="space-y-4">
           <textarea
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder="Descreva o motivo da reprovação aqui..."
-            className="w-full h-32 p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Descreva o motivo da reprovação..."
+            className="w-full h-32 p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
             required
           />
           <div className="flex justify-end space-x-4 pt-2">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+            >
               Cancelar
             </button>
-            <button type="submit" disabled={isSubmitting} className="px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-gray-400">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="px-4 py-2 font-medium text-white bg-red-600 rounded-md hover:bg-red-700 disabled:bg-gray-400"
+            >
               {isSubmitting ? 'Enviando...' : 'Confirmar Reprovação'}
             </button>
           </div>
