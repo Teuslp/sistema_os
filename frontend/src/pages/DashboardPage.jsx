@@ -18,24 +18,28 @@ const StatusIcon = ({ status }) => {
 };
 
 const DashboardPage = () => {
-  const { user } = useAuth();
+  const { user } = useAuth(); // Pega o usuário do contexto
   const [osList, setOsList] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Só executa a busca se o usuário estiver definido
+    if (!user) {
+      setLoading(false); // Para o loading se não houver usuário
+      return;
+    }
+
     const fetchData = async () => {
-      // Começa sempre limpando e setando loading
       setLoading(true);
       setError(null);
-      setOsList([]); // Limpa lista antiga para evitar piscar de dados incorretos
-      setStats(null);  // Limpa stats antigos
+      setOsList([]);
+      setStats(null);
 
       try {
-        // Usa Promise.all para buscar dados em paralelo (mais rápido)
         const osPromise = api.get('/os');
-        const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null); // Só busca stats se for aprovador
+        const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null);
 
         const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
         
@@ -51,8 +55,8 @@ const DashboardPage = () => {
         setLoading(false);
       }
     };
-    if (user) fetchData();
-  }, [user]);
+    fetchData();
+  }, [user]); // Depende do user para re-executar se ele mudar (login/logout)
 
   const pendingOS = useMemo(() => osList.filter(os => os.status === 'Pendente'), [osList]);
   const finishedOS = useMemo(() => osList.filter(os => os.status !== 'Pendente'), [osList]);
@@ -63,6 +67,7 @@ const DashboardPage = () => {
       transition={{ duration: 0.2 }}
       className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all"
     >
+      {/* Verifica se os.solicitante existe antes de tentar acessar os.solicitante.name */}
       <Link to={`/os/${os._id}`}>
         <div className="flex items-center justify-between">
           <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title}</p>
@@ -75,7 +80,7 @@ const DashboardPage = () => {
           </span>
         </div>
         <p className="text-sm text-gray-400 mt-2">
-          Solicitante: <span className="text-gray-200">{os.solicitante.name}</span>
+          Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Desconhecido'}</span>
         </p>
         <p className="text-xs text-gray-500 mt-1">
           Criada em {new Date(os.createdAt).toLocaleDateString()}
@@ -89,19 +94,24 @@ const DashboardPage = () => {
     </motion.div>
   );
 
+  // =============================================================
+  // VERIFICAÇÃO ADICIONAL: Não renderiza nada se o user ainda não carregou
+  // =============================================================
+  if (!user) {
+    // Pode mostrar um loading específico ou null para esperar o AuthProvider
+    return <div className="text-center text-gray-400 mt-10">Carregando usuário...</div>; 
+  }
+
   return (
-    <div className="min-h-screen text-gray-100 font-inter"> {/* bg-[#0f0f0f] vem do Layout */}
-      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8"> {/* pt-24 vem do Layout */}
-        <div className="px-4 sm:px-0"> {/* Removido py-6 duplicado */}
+    <div className="min-h-screen text-gray-100 font-inter">
+      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <div className="px-4 sm:px-0">
           
-          {/* Mostra Loading ou Erro primeiro */}
           {loading && <p className="text-gray-400 text-center mt-10">Carregando dados...</p>}
           {error && <p className="text-red-400 text-center mt-10">{error}</p>}
 
-          {/* Só renderiza o conteúdo SE não estiver carregando E não houver erro */}
           {!loading && !error && (
             <>
-              {/* Seção de Métricas (APENAS se for aprovador E stats existirem) */}
               {user.role === 'aprovador' && stats && (
                 <motion.div 
                   initial={{ opacity: 0, y: -10 }}
@@ -115,7 +125,6 @@ const DashboardPage = () => {
                 </motion.div>
               )}
 
-              {/* Cabeçalho principal da página */}
               <div className="flex items-center justify-between mb-8">
                 <h1 className="text-3xl font-bold">
                   {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
@@ -125,7 +134,6 @@ const DashboardPage = () => {
                 )}
               </div>
 
-              {/* Conteúdo principal (listas) */}
               <div className="space-y-8">
                 {user.role === 'solicitante' && (
                   <>
