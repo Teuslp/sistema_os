@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
-import Navbar from '../components/Navbar.jsx'; // Removido duplicado .jsx
+import Navbar from '../components/Navbar.jsx';
 import StatCard from '../components/StatCard.jsx';
 import { Link } from 'react-router-dom';
 
@@ -17,14 +17,10 @@ const StatusIcon = ({ status }) => {
   return null;
 };
 
-// =============================================================
-// OSCard COM ESTILO DARK MODE CORRIGIDO
-// =============================================================
 const OSCard = ({ os }) => (
   <motion.div
     whileHover={{ scale: 1.02 }}
     transition={{ duration: 0.2 }}
-    // Classes de estilo dark mode restauradas
     className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all text-gray-100" 
   >
     <Link to={`/os/${os._id}`}>
@@ -96,18 +92,16 @@ const DashboardPage = () => {
   const pendingOS = useMemo(() => osList.filter(os => os.status === 'Pendente'), [osList]);
   const finishedOS = useMemo(() => osList.filter(os => os.status !== 'Pendente'), [osList]);
 
-  if (!user && !loading) { 
-       return <div className="text-center text-red-500 mt-10 pt-16">Erro: Usuário não autenticado.</div>; 
-  }
-  
   if (!user && loading) { 
     return <div className="text-center text-gray-400 mt-10 pt-16">Carregando usuário...</div>;
   }
+  
+  if (!user && !loading) {
+       return <div className="text-center text-red-500 mt-10 pt-16">Erro: Usuário não autenticado.</div>; 
+  }
 
   return (
-    // Removido min-h-screen e text-gray-100 pois vêm do Layout
-    <div className="font-inter">
-      {/* Navbar já está no Layout */}
+    <div className="font-inter text-gray-100"> {/* Removido min-h-screen, Layout cuida disso */}
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0">
           
@@ -129,12 +123,13 @@ const DashboardPage = () => {
                 </motion.div>
               )}
 
+              {/* CABEÇALHO DA PÁGINA COM O BOTÃO RESTAURADO */}
               <div className="flex items-center justify-between mb-8">
-                <h1 className="text-3xl font-bold text-gray-100"> {/* Cor do texto ajustada */}
+                <h1 className="text-3xl font-bold">
                   {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
                 </h1>
                 {/* ============================================================= */}
-                {/* BOTÃO "+ Criar Nova OS" RESTAURADO */}
+                {/* BOTÃO "+ Criar Nova OS" RESTAURADO AQUI */}
                 {/* ============================================================= */}
                 {user.role === 'solicitante' && (
                   <Link
@@ -146,6 +141,7 @@ const DashboardPage = () => {
                 )}
               </div>
 
+              {/* CONTEÚDO PRINCIPAL (LISTAS) */}
               <div className="space-y-8">
                 {user.role === 'solicitante' && (
                   <>
