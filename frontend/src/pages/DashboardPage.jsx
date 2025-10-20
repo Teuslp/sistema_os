@@ -17,37 +17,73 @@ const StatusIcon = ({ status }) => {
   return null;
 };
 
+// =============================================================
+// COMPONENTE OSCard COM ESTILO DARK MODE RESTAURADO
+// =============================================================
+const OSCard = ({ os }) => (
+  <motion.div
+    whileHover={{ scale: 1.02 }}
+    transition={{ duration: 0.2 }}
+    className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all" // Estilos base do card
+  >
+    <Link to={`/os/${os._id}`}>
+      <div className="flex items-center justify-between">
+        {/* Título da OS */}
+        <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title}</p>
+        {/* Tag de Status */}
+        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium 
+          ${os.status === 'Pendente' ? 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30' :
+          os.status === 'Aprovada' ? 'bg-green-500/10 text-green-400 border border-green-500/30' :
+          'bg-red-500/10 text-red-400 border border-red-500/30'}`}>
+          <StatusIcon status={os.status} />
+          {os.status}
+        </span>
+      </div>
+      {/* Informações do Solicitante e Data */}
+      <div className="mt-3 flex justify-between items-baseline">
+        <p className="text-sm text-gray-400">
+          Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Desconhecido'}</span>
+        </p>
+        <p className="text-xs text-gray-500">
+          Criada em {new Date(os.createdAt).toLocaleDateString()}
+        </p>
+      </div>
+       {/* Justificativa (se reprovada) */}
+       {os.status === 'Reprovada' && os.rejectionReason && (
+        <div className="mt-3 pt-3 border-t border-[#2a2a2a]">
+          <p className="text-sm text-red-400"><strong>Motivo:</strong> {os.rejectionReason}</p>
+        </div>
+      )}
+    </Link>
+  </motion.div>
+);
+
+
 const DashboardPage = () => {
-  const { user } = useAuth(); // Pega o usuário do contexto
+  const { user } = useAuth();
   const [osList, setOsList] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Só executa a busca se o usuário estiver definido
     if (!user) {
-      setLoading(false); // Para o loading se não houver usuário
+      setLoading(false); 
       return;
     }
-
     const fetchData = async () => {
       setLoading(true);
       setError(null);
-      setOsList([]);
+      setOsList([]); 
       setStats(null);
-
       try {
         const osPromise = api.get('/os');
         const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null);
-
         const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
-        
         setOsList(osResponse.data);
         if (statsResponse) {
           setStats(statsResponse.data);
         }
-
       } catch (err) {
         console.error("Erro ao buscar dados do dashboard:", err);
         setError("Não foi possível carregar os dados. Tente atualizar a página.");
@@ -56,60 +92,25 @@ const DashboardPage = () => {
       }
     };
     fetchData();
-  }, [user]); // Depende do user para re-executar se ele mudar (login/logout)
+  }, [user]);
 
   const pendingOS = useMemo(() => osList.filter(os => os.status === 'Pendente'), [osList]);
   const finishedOS = useMemo(() => osList.filter(os => os.status !== 'Pendente'), [osList]);
 
-  const OSCard = ({ os }) => (
-    <motion.div
-      whileHover={{ scale: 1.02 }}
-      transition={{ duration: 0.2 }}
-      className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all"
-    >
-      {/* Verifica se os.solicitante existe antes de tentar acessar os.solicitante.name */}
-      <Link to={`/os/${os._id}`}>
-        <div className="flex items-center justify-between">
-          <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title}</p>
-          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium 
-            ${os.status === 'Pendente' ? 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30' :
-            os.status === 'Aprovada' ? 'bg-green-500/10 text-green-400 border border-green-500/30' :
-            'bg-red-500/10 text-red-400 border border-red-500/30'}`}>
-            <StatusIcon status={os.status} />
-            {os.status}
-          </span>
-        </div>
-        <p className="text-sm text-gray-400 mt-2">
-          Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Desconhecido'}</span>
-        </p>
-        <p className="text-xs text-gray-500 mt-1">
-          Criada em {new Date(os.createdAt).toLocaleDateString()}
-        </p>
-         {os.status === 'Reprovada' && os.rejectionReason && (
-          <div className="mt-3 pt-3 border-t border-[#2a2a2a]">
-            <p className="text-sm text-red-400"><strong>Motivo:</strong> {os.rejectionReason}</p>
-          </div>
-        )}
-      </Link>
-    </motion.div>
-  );
-
-  // =============================================================
-  // VERIFICAÇÃO ADICIONAL: Não renderiza nada se o user ainda não carregou
-  // =============================================================
-  if (!user) {
-    // Pode mostrar um loading específico ou null para esperar o AuthProvider
-    return <div className="text-center text-gray-400 mt-10">Carregando usuário...</div>; 
+  if (!user && !loading) { // Se não tem usuário e não está carregando, não renderiza nada ou redireciona
+      return null; // Ou <Navigate to="/login" /> se preferir
+  }
+  
+  if (!user && loading) { // Se não tem usuário e está carregando
+    return <div className="text-center text-gray-400 mt-10">Carregando usuário...</div>;
   }
 
   return (
     <div className="min-h-screen text-gray-100 font-inter">
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0">
-          
           {loading && <p className="text-gray-400 text-center mt-10">Carregando dados...</p>}
           {error && <p className="text-red-400 text-center mt-10">{error}</p>}
-
           {!loading && !error && (
             <>
               {user.role === 'aprovador' && stats && (
@@ -124,16 +125,16 @@ const DashboardPage = () => {
                   <StatCard title="Reprovadas (30 dias)" value={stats.reprovedLast30Days} />
                 </motion.div>
               )}
-
               <div className="flex items-center justify-between mb-8">
                 <h1 className="text-3xl font-bold">
                   {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
                 </h1>
                 {user.role === 'solicitante' && (
-                  <Link to="/os/new" className="...">+ Criar Nova OS</Link>
+                  <Link to="/os/new" className="px-4 py-2 text-sm font-semibold text-gray-100 bg-[#222] border border-[#333] rounded-md hover:bg-[#2c2c2c] transition-all shadow-sm">
+                    + Criar Nova OS
+                  </Link>
                 )}
               </div>
-
               <div className="space-y-8">
                 {user.role === 'solicitante' && (
                   <>
