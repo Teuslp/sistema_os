@@ -21,25 +21,28 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['solicitante', 'aprovador'], // O papel só pode ser um desses dois valores
-    required: true,
+    enum: ['solicitante', 'aprovador', 'admin'], 
+    required: [true, 'O papel (role) é obrigatório'],
+  },
+  sector: {
+    type: String,
+    required: [true, 'O setor é obrigatório'], 
   },
 }, {
-  timestamps: true, // Cria os campos createdAt e updatedAt automaticamente
+  timestamps: true, 
 });
 
-// Middleware para criptografar a senha ANTES de salvar o usuário no DB
 userSchema.pre('save', async function (next) {
-  // Só executa se a senha foi modificada (ou é nova)
   if (!this.isModified('password')) {
     return next();
   }
-
-  // Gera o "salt" para fortalecer a criptografia
   const salt = await bcrypt.genSalt(10);
-  // Criptografa a senha do usuário com o salt
   this.password = await bcrypt.hash(this.password, salt);
   next();
 });
+
+userSchema.methods.matchPassword = async function (enteredPassword) {
+    return await bcrypt.compare(enteredPassword, this.password);
+};
 
 module.exports = mongoose.model('User', userSchema);

@@ -5,9 +5,11 @@ const User = require('../models/userModel');
 const protect = asyncHandler(async (req, res, next) => {
   let token;
 
+  // 1. Tenta pegar o token do cabeçalho de autorização
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   } 
+  // 2. SE NÃO ENCONTRAR, tenta pegar o token de um parâmetro da URL
   else if (req.query.token) {
     token = req.query.token;
   }
@@ -37,4 +39,14 @@ const isAprovador = (req, res, next) => {
     }
 };
 
-module.exports = { protect, isAprovador };
+// Middleware isAdmin (necessário para futuras rotas admin, mas seguro incluir agora)
+const isAdmin = (req, res, next) => {
+    if (req.user && req.user.role === 'admin') {
+        next();
+    } else {
+        res.status(403);
+        throw new Error('Acesso negado. Apenas administradores podem realizar esta ação.');
+    }
+};
+
+module.exports = { protect, isAprovador, isAdmin }; // Exporta isAdmin também

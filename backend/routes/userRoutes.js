@@ -1,17 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const { registerUser, loginUser } = require('../controllers/userController');
+const { protect } = require('../middleware/authMiddleware'); // Mantém a importação
 
-// Quando uma requisição POST chegar em /api/users/register, chame a função registerUser
-router.post('/register', registerUser);
 
-// Quando uma requisição POST chegar em /api/users/login, chame a função loginUser
-router.post('/login', loginUser);
-
-const { protect } = require('../middleware/authMiddleware');
-
-router.get('/me', protect, (req, res) => {
-    res.json(req.user); // Retorna os dados do usuário que o middleware 'protect' encontrou
+router.use((req, res, next) => {
+    console.log(`Requisição recebida em userRoutes: ${req.method} ${req.originalUrl}`);
+    next(); 
 });
+
+router.post('/register', registerUser);
+router.post('/login', loginUser);
+router.get('/me', protect, (req, res) => { res.json(req.user); });
 
 module.exports = router;

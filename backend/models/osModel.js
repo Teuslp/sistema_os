@@ -3,39 +3,32 @@ const mongoose = require('mongoose');
 const osSchema = new mongoose.Schema({
   title: {
     type: String,
-    required: [true, 'Por favor, adicione um título'],
+    required: [true, 'O título é obrigatório'],
   },
   status: {
     type: String,
-    enum: ['Pendente', 'Aprovada', 'Reprovada', 'Arquivada'],
+    enum: ['Pendente', 'Aprovada', 'Reprovada', 'Arquivada', 'Finalizada'], 
     default: 'Pendente',
   },
-  // O link para o arquivo salvo no Cloudinary
   fileUrl: {
+    type: String, 
+  },
+  cloudinary_id: {
+    type: String, 
+  },
+  type: {
     type: String,
-    required: true,
+    enum: ['Serviço com Custo', 'Compra de Material', 'Comunicado Interno [Ciência]', 'Solicitação de Acesso [Ciência]'], 
+    required: [true, 'O tipo da OS é obrigatório'],
   },
   observation: {
-    type: String,
+    type: String, 
   },
-
   solicitante: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
     ref: 'User',
   },
-  // O ID do arquivo no Cloudinary, para podermos deletá-lo depois
-  cloudinary_id: {
-    type: String,
-    required: true,
-  },
-  // Referência a quem criou a OS
-  solicitante: {
-    type: mongoose.Schema.Types.ObjectId,
-    required: true,
-    ref: 'User', // Isso cria a conexão com o nosso modelo de Usuário
-  },
-  // Referência a quem analisou a OS
   aprovador: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -43,6 +36,34 @@ const osSchema = new mongoose.Schema({
   rejectionReason: {
     type: String,
   },
+
+  description: {
+    type: String,
+    required: [true, 'A descrição detalhada é obrigatória'],
+  },
+  category: {
+    type: String,
+    enum: ['Manutenção Predial', 'Marketing Digital', 'Equipamento TI', 'Benefícios RH', 'Financeiro', 'Outros'], 
+  },
+  costCenter: {
+    type: String,
+    required: function() { 
+      return this.type === 'Serviço com Custo' || this.type === 'Compra de Material'; 
+    }
+  },
+  estimatedValue: {
+    type: Number,
+    required: function() { 
+      return this.type === 'Serviço com Custo' || this.type === 'Compra de Material'; 
+    },
+    min: [0.01, 'O valor estimado deve ser maior que zero para OS com custo.']
+  },
+  urgency: {
+    type: String,
+    enum: ['Baixa', 'Média', 'Alta'],
+    default: 'Média',
+  },
+
 }, {
   timestamps: true,
 });
