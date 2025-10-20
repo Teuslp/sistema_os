@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
-import Navbar from '../components/Navbar.jsx';
+import Navbar from '../components/Navbar.jsx'; // Removido duplicado .jsx
 import StatCard from '../components/StatCard.jsx';
 import { Link } from 'react-router-dom';
 
@@ -18,37 +18,34 @@ const StatusIcon = ({ status }) => {
 };
 
 // =============================================================
-// COMPONENTE OSCard COM ESTILO DARK MODE RESTAURADO
+// OSCard COM ESTILO DARK MODE CORRIGIDO
 // =============================================================
 const OSCard = ({ os }) => (
   <motion.div
     whileHover={{ scale: 1.02 }}
     transition={{ duration: 0.2 }}
-    className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all" // Estilos base do card
+    // Classes de estilo dark mode restauradas
+    className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all text-gray-100" 
   >
     <Link to={`/os/${os._id}`}>
       <div className="flex items-center justify-between">
-        {/* Título da OS */}
-        <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title}</p>
-        {/* Tag de Status */}
+        <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title || 'Título Indefinido'}</p>
         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium 
           ${os.status === 'Pendente' ? 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30' :
           os.status === 'Aprovada' ? 'bg-green-500/10 text-green-400 border border-green-500/30' :
           'bg-red-500/10 text-red-400 border border-red-500/30'}`}>
           <StatusIcon status={os.status} />
-          {os.status}
+          {os.status || 'Status Indefinido'}
         </span>
       </div>
-      {/* Informações do Solicitante e Data */}
       <div className="mt-3 flex justify-between items-baseline">
         <p className="text-sm text-gray-400">
-          Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Desconhecido'}</span>
+          Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Não informado'}</span>
         </p>
         <p className="text-xs text-gray-500">
-          Criada em {new Date(os.createdAt).toLocaleDateString()}
+          Criada em {os.createdAt ? new Date(os.createdAt).toLocaleDateString() : '--/--/----'}
         </p>
       </div>
-       {/* Justificativa (se reprovada) */}
        {os.status === 'Reprovada' && os.rejectionReason && (
         <div className="mt-3 pt-3 border-t border-[#2a2a2a]">
           <p className="text-sm text-red-400"><strong>Motivo:</strong> {os.rejectionReason}</p>
@@ -80,8 +77,10 @@ const DashboardPage = () => {
         const osPromise = api.get('/os');
         const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null);
         const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
-        setOsList(osResponse.data);
-        if (statsResponse) {
+        
+        setOsList(Array.isArray(osResponse?.data) ? osResponse.data : []);
+        
+        if (statsResponse?.data) { 
           setStats(statsResponse.data);
         }
       } catch (err) {
@@ -97,20 +96,24 @@ const DashboardPage = () => {
   const pendingOS = useMemo(() => osList.filter(os => os.status === 'Pendente'), [osList]);
   const finishedOS = useMemo(() => osList.filter(os => os.status !== 'Pendente'), [osList]);
 
-  if (!user && !loading) { // Se não tem usuário e não está carregando, não renderiza nada ou redireciona
-      return null; // Ou <Navigate to="/login" /> se preferir
+  if (!user && !loading) { 
+       return <div className="text-center text-red-500 mt-10 pt-16">Erro: Usuário não autenticado.</div>; 
   }
   
-  if (!user && loading) { // Se não tem usuário e está carregando
-    return <div className="text-center text-gray-400 mt-10">Carregando usuário...</div>;
+  if (!user && loading) { 
+    return <div className="text-center text-gray-400 mt-10 pt-16">Carregando usuário...</div>;
   }
 
   return (
-    <div className="min-h-screen text-gray-100 font-inter">
+    // Removido min-h-screen e text-gray-100 pois vêm do Layout
+    <div className="font-inter">
+      {/* Navbar já está no Layout */}
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0">
+          
           {loading && <p className="text-gray-400 text-center mt-10">Carregando dados...</p>}
           {error && <p className="text-red-400 text-center mt-10">{error}</p>}
+
           {!loading && !error && (
             <>
               {user.role === 'aprovador' && stats && (
@@ -120,21 +123,29 @@ const DashboardPage = () => {
                   transition={{ delay: 0.1 }}
                   className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10"
                 >
-                  <StatCard title="Pendentes" value={stats.pendingCount} />
-                  <StatCard title="Aprovadas (30 dias)" value={stats.approvedLast30Days} />
-                  <StatCard title="Reprovadas (30 dias)" value={stats.reprovedLast30Days} />
+                  <StatCard title="Pendentes" value={stats.pendingCount ?? 0} />
+                  <StatCard title="Aprovadas (30 dias)" value={stats.approvedLast30Days ?? 0} />
+                  <StatCard title="Reprovadas (30 dias)" value={stats.reprovedLast30Days ?? 0} />
                 </motion.div>
               )}
+
               <div className="flex items-center justify-between mb-8">
-                <h1 className="text-3xl font-bold">
+                <h1 className="text-3xl font-bold text-gray-100"> {/* Cor do texto ajustada */}
                   {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
                 </h1>
+                {/* ============================================================= */}
+                {/* BOTÃO "+ Criar Nova OS" RESTAURADO */}
+                {/* ============================================================= */}
                 {user.role === 'solicitante' && (
-                  <Link to="/os/new" className="px-4 py-2 text-sm font-semibold text-gray-100 bg-[#222] border border-[#333] rounded-md hover:bg-[#2c2c2c] transition-all shadow-sm">
+                  <Link
+                    to="/os/new"
+                    className="px-4 py-2 text-sm font-semibold text-gray-100 bg-[#222] border border-[#333] rounded-md hover:bg-[#2c2c2c] transition-all shadow-sm"
+                  >
                     + Criar Nova OS
                   </Link>
                 )}
               </div>
+
               <div className="space-y-8">
                 {user.role === 'solicitante' && (
                   <>

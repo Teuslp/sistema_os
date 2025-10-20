@@ -4,16 +4,10 @@ import Navbar from './Navbar.jsx';
 
 const Layout = () => {
   return (
-    // Container principal da aplicação
-    <div className="min-h-screen bg-gray-100">
-      {/* A Navbar é renderizada aqui */}
+    <div className="flex flex-col min-h-screen bg-[#0f0f0f]"> 
       <Navbar />
-      
-      {/* O container do conteúdo principal da página */}
-      {/* 'pt-16' adiciona o padding-top de 4rem, exatamente a altura da nossa Navbar */}
-      <main className="pt-16">
-        {/* O Outlet renderiza a rota filha (DashboardPage, HistoryPage, etc.) */}
-        <Outlet />
+      <main className="flex-grow pt-16"> 
+        <Outlet /> 
       </main>
     </div>
   );
