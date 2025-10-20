@@ -14,12 +14,10 @@ function App() {
   return (
     <AuthProvider>
       <Routes>
-        {/* Rotas públicas não usam o layout principal */}
         <Route path="/login" element={<LoginPage />} />
         
-        {/* Rotas protegidas agora são envolvidas pelo Layout */}
         <Route element={<ProtectedRoute />}>
-          <Route element={<Layout />}> {/* 2. O LAYOUT ENVOLVE AS PÁGINAS */}
+          <Route element={<Layout />}> mas
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/historico" element={<HistoryPage />} />
             <Route path="/os/new" element={<NewOSPage />} />
