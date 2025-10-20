@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
 import Navbar from '../components/Navbar.jsx';
-import StatCard from '../components/StatCard.jsx'; // Seu StatCard já está correto
+import StatCard from '../components/StatCard.jsx';
 import { Link } from 'react-router-dom';
 
 const StatusIcon = ({ status }) => {
@@ -20,25 +20,33 @@ const StatusIcon = ({ status }) => {
 const DashboardPage = () => {
   const { user } = useAuth();
   const [osList, setOsList] = useState([]);
-  const [stats, setStats] = useState(null); // Estado para as estatísticas
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null); // Adicionado estado de erro
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
+      // Começa sempre limpando e setando loading
+      setLoading(true);
+      setError(null);
+      setOsList([]); // Limpa lista antiga para evitar piscar de dados incorretos
+      setStats(null);  // Limpa stats antigos
+
       try {
-        setLoading(true);
-        setError(null); // Limpa erros anteriores
-        const osResponse = await api.get('/os');
+        // Usa Promise.all para buscar dados em paralelo (mais rápido)
+        const osPromise = api.get('/os');
+        const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null); // Só busca stats se for aprovador
+
+        const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
+        
         setOsList(osResponse.data);
-        // Busca estatísticas APENAS se for aprovador
-        if (user.role === 'aprovador') {
-          const statsResponse = await api.get('/os/stats');
+        if (statsResponse) {
           setStats(statsResponse.data);
         }
+
       } catch (err) {
         console.error("Erro ao buscar dados do dashboard:", err);
-        setError("Não foi possível carregar os dados. Tente novamente."); // Define mensagem de erro
+        setError("Não foi possível carregar os dados. Tente atualizar a página.");
       } finally {
         setLoading(false);
       }
@@ -82,76 +90,74 @@ const DashboardPage = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f] text-gray-100 font-inter">
-      <Navbar />
-      <main className="max-w-7xl mx-auto py-10 px-6 pt-24"> {/* Adicionado pt-24 para compensar Navbar fixa */}
-        
-        {/* ============================================================= */}
-        {/* SEÇÃO DE MÉTRICAS (só para aprovadores) - INTEGRADA AQUI */}
-        {/* ============================================================= */}
-        {user.role === 'aprovador' && stats && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10"
-          >
-            <StatCard title="Pendentes" value={stats.pendingCount} />
-            <StatCard title="Aprovadas (30 dias)" value={stats.approvedLast30Days} />
-            <StatCard title="Reprovadas (30 dias)" value={stats.reprovedLast30Days} />
-          </motion.div>
-        )}
+    <div className="min-h-screen text-gray-100 font-inter"> {/* bg-[#0f0f0f] vem do Layout */}
+      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8"> {/* pt-24 vem do Layout */}
+        <div className="px-4 sm:px-0"> {/* Removido py-6 duplicado */}
+          
+          {/* Mostra Loading ou Erro primeiro */}
+          {loading && <p className="text-gray-400 text-center mt-10">Carregando dados...</p>}
+          {error && <p className="text-red-400 text-center mt-10">{error}</p>}
 
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold">
-            {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
-          </h1>
-          {user.role === 'solicitante' && (
-            <Link
-              to="/os/new"
-              className="px-4 py-2 text-sm font-semibold text-gray-100 bg-[#222] border border-[#333] 
-                rounded-md hover:bg-[#2c2c2c] transition-all shadow-sm"
-            >
-              + Criar Nova OS
-            </Link>
-          )}
-        </div>
+          {/* Só renderiza o conteúdo SE não estiver carregando E não houver erro */}
+          {!loading && !error && (
+            <>
+              {/* Seção de Métricas (APENAS se for aprovador E stats existirem) */}
+              {user.role === 'aprovador' && stats && (
+                <motion.div 
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                  className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10"
+                >
+                  <StatCard title="Pendentes" value={stats.pendingCount} />
+                  <StatCard title="Aprovadas (30 dias)" value={stats.approvedLast30Days} />
+                  <StatCard title="Reprovadas (30 dias)" value={stats.reprovedLast30Days} />
+                </motion.div>
+              )}
 
-        {loading ? (
-          <p className="text-gray-400 text-center mt-10">Carregando...</p>
-        ) : error ? ( // Adicionado tratamento de erro visual
-           <p className="text-red-400 text-center mt-10">{error}</p>
-        ) : (
-          <div className="space-y-8">
-            {user.role === 'solicitante' && (
-              <>
-                <section>
-                  <h2 className="text-xl font-semibold text-gray-200 mb-4">Pendentes ({pendingOS.length})</h2>
-                  <div className="space-y-4">
-                    {pendingOS.length ? pendingOS.map(os => <OSCard key={os._id} os={os} />) :
-                      <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS pendente.</p>}
-                  </div>
-                </section>
-                <section>
-                  <h2 className="text-xl font-semibold text-gray-200 mb-4">Finalizadas ({finishedOS.length})</h2>
-                  <div className="space-y-4">
-                    {finishedOS.length ? finishedOS.map(os => <OSCard key={os._id} os={os} />) :
-                      <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS finalizada.</p>}
-                  </div>
-                </section>
-              </>
-            )}
-            {user.role === 'aprovador' && (
-              <div className="space-y-4">
-                 {osList.length > 0 ? (
-                  osList.map(os => <OSCard key={os._id} os={os} />)
-                ) : (
-                  <p className="text-center text-lg text-gray-400">Nenhuma Ordem de Serviço pendente.</p>
+              {/* Cabeçalho principal da página */}
+              <div className="flex items-center justify-between mb-8">
+                <h1 className="text-3xl font-bold">
+                  {user.role === 'aprovador' ? 'Caixa de Entrada' : 'Minhas Solicitações'}
+                </h1>
+                {user.role === 'solicitante' && (
+                  <Link to="/os/new" className="...">+ Criar Nova OS</Link>
                 )}
               </div>
-            )}
-          </div>
-        )}
+
+              {/* Conteúdo principal (listas) */}
+              <div className="space-y-8">
+                {user.role === 'solicitante' && (
+                  <>
+                    <section>
+                      <h2 className="text-xl font-semibold text-gray-200 mb-4">Pendentes ({pendingOS.length})</h2>
+                      <div className="space-y-4">
+                        {pendingOS.length ? pendingOS.map(os => <OSCard key={os._id} os={os} />) :
+                          <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS pendente.</p>}
+                      </div>
+                    </section>
+                    <section>
+                      <h2 className="text-xl font-semibold text-gray-200 mb-4">Finalizadas ({finishedOS.length})</h2>
+                      <div className="space-y-4">
+                        {finishedOS.length ? finishedOS.map(os => <OSCard key={os._id} os={os} />) :
+                          <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS finalizada.</p>}
+                      </div>
+                    </section>
+                  </>
+                )}
+                {user.role === 'aprovador' && (
+                  <div className="space-y-4">
+                     {osList.length > 0 ? (
+                      osList.map(os => <OSCard key={os._id} os={os} />)
+                    ) : (
+                      <p className="text-center text-lg text-gray-400">Nenhuma Ordem de Serviço pendente.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
