@@ -5,6 +5,7 @@ const Notification = require('../models/notificationModel');
 const axios = require('axios');
 
 const createOS = asyncHandler(async (req, res) => {
+    // ... (toda a sua função createOS - está correta) ...
     const { 
         title, type, description, category, costCenter, 
         estimatedValue, urgency, observation 
@@ -60,7 +61,7 @@ const createOS = asyncHandler(async (req, res) => {
 });
 
 // =============================================================
-// getOSs AGORA RETORNA LISTAS SEPARADAS PARA APROVADOR
+// getOSs (COM A CORREÇÃO)
 // =============================================================
 const getOSs = asyncHandler(async (req, res) => {
     // Se for solicitante, a lógica é a mesma: busca todas as suas OSs
@@ -91,8 +92,10 @@ const getOSs = asyncHandler(async (req, res) => {
         });
     }
     
-    // Se não for nenhum dos papéis esperados (caso raro), retorna lista vazia
-    res.status(200).json({ pendingApproval: [], pendingAcknowledgement: [] });
+    // --- CORREÇÃO AQUI ---
+    // Se não for nenhum dos papéis esperados, retorna um ARRAY VAZIO.
+    // Isso garante que o frontend do 'solicitante' não quebre.
+    res.status(200).json([]);
 });
 
 // (updateOSStatus permanece o mesmo)
@@ -104,13 +107,12 @@ const getOSById = asyncHandler(async (req, res) => { /* ...código existente... 
 // (proxyOsFile permanece o mesmo)
 const proxyOsFile = asyncHandler(async (req, res) => { /* ...código existente... */ });
 
-// (getHistoryOSs precisa incluir o novo status)
+// (getHistoryOSs permanece o mesmo)
 const getHistoryOSs = asyncHandler(async (req, res) => {
+    // ... (código existente)
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
     const skip = (page - 1) * limit;
-    // INCLUI 'Aguardando Ciência' aqui temporariamente? Não, ele só vai pro histórico depois de finalizado.
-    // O status 'Finalizada' já cobre as de Ciência após confirmação.
     const query = { status: { $in: ['Aprovada', 'Reprovada', 'Finalizada', 'Arquivada'] } }; 
     const totalItems = await OS.countDocuments(query);
     const historyList = await OS.find(query)
@@ -122,13 +124,12 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
     res.status(200).json({ historyList, currentPage: page, totalPages: Math.ceil(totalItems / limit) });
 });
 
-// (getOSStats permanece o mesmo, já filtrava Ciência)
+// (getOSStats permanece o mesmo)
 const getOSStats = asyncHandler(async (req, res) => { /* ...código existente... */ });
 
-// =============================================================
-// NOVA FUNÇÃO PARA CONFIRMAR CIÊNCIA
-// =============================================================
+// (acknowledgeOS permanece o mesmo)
 const acknowledgeOS = asyncHandler(async (req, res) => {
+    // ... (código existente)
     const osId = req.params.id;
     const os = await OS.findById(osId);
 
@@ -136,19 +137,14 @@ const acknowledgeOS = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error('OS não encontrada.');
     }
-
-    // Verifica se a OS está no estado correto e é do tipo Ciência
     if (os.status !== 'Aguardando Ciência' || !os.type.includes('[Ciência]')) {
         res.status(400);
         throw new Error('Esta OS não está aguardando ciência ou não é do tipo Ciência.');
     }
-
-    // Atualiza o status e registra quem deu ciência (usando o campo 'aprovador')
     os.status = 'Finalizada';
     os.aprovador = req.user._id; // Registra quem confirmou
     
     const updatedOS = await os.save();
-
     res.status(200).json(updatedOS);
 });
 
