@@ -1,11 +1,11 @@
 const asyncHandler = require('express-async-handler');
 const OS = require('../models/osModel');
 const User = require('../models/userModel');
-const Notification = require('../models/notificationModel');
+const Notification = require('../models/notificationModel'); // <-- 1. IMPORTAÇÃO ADICIONADA
 const axios = require('axios');
 
 // =============================================================
-// createOS (COM A CORREÇÃO)
+// createOS (Função existente, sem alterações)
 // =============================================================
 const createOS = asyncHandler(async (req, res) => {
     const { 
@@ -22,16 +22,11 @@ const createOS = asyncHandler(async (req, res) => {
          res.status(400); throw new Error('Centro de Custo e Valor Estimado são obrigatórios para OS com custo.');
     }
 
-    // --- CORREÇÃO AQUI ---
-    // O objeto osData agora é criado com todos os campos do body
-    // E o solicitante: req.user._id.
     const osData = {
         title, type, description, category, costCenter,
         estimatedValue, urgency, observation,
-        solicitante: req.user._id // A informação do solicitante agora está incluída
+        solicitante: req.user._id
     };
-    // A linha 'Object.assign' que causava o bug foi removida.
-    // --- FIM DA CORREÇÃO ---
 
     if (req.file) {
         osData.fileUrl = req.file.path;
@@ -41,6 +36,7 @@ const createOS = asyncHandler(async (req, res) => {
     let statusInicial;
     let usersToNotify = [];
     let notificationMessage = '';
+    let link = ''; // Link será definido após a criação da OS
 
     if (type.includes('[Ciência]')) { 
         statusInicial = 'Aguardando Ciência'; 
@@ -60,25 +56,27 @@ const createOS = asyncHandler(async (req, res) => {
     const os = await OS.create(osData);
 
     if (os && usersToNotify.length > 0) {
-        // (Lógica de notificação...)
+        link = `/os/${os._id}`; // Define o link usando o ID da OS criada
         const uniqueUsersToNotify = [...new Map(usersToNotify.map(item => [item['id'], item])).values()];
-        uniqueUsersToNotify.forEach(async (userToNotify) => {
-             await Notification.create({
-                user: userToNotify._id,
-                os: os._id,
-                message: notificationMessage,
-             });
-        });
+        
+        const notifications = uniqueUsersToNotify.map(userToNotify => ({
+            user: userToNotify._id,
+            message: notificationMessage,
+            link: link
+        }));
+        
+        if (notifications.length > 0) {
+            await Notification.insertMany(notifications);
+        }
     }
 
     res.status(201).json(os);
 });
 
 // =============================================================
-// getOSs (COM A CORREÇÃO ANTERIOR)
+// getOSs (Função existente, sem alterações)
 // =============================================================
 const getOSs = asyncHandler(async (req, res) => {
-    // Se for solicitante, busca suas OSs
     if (req.user.role === 'solicitante') {
         const osList = await OS.find({ solicitante: req.user._id })
             .populate('solicitante', 'name email sector')
@@ -86,12 +84,10 @@ const getOSs = asyncHandler(async (req, res) => {
         return res.status(200).json(osList); 
     }
 
-    // Se for aprovador (ou admin), busca as duas listas
     if (req.user.role === 'aprovador' || req.user.role === 'admin') {
         const pendingApproval = await OS.find({ status: 'Pendente', type: { $not: /\[Ciência\]/ } })
             .populate('solicitante', 'name email sector')
             .sort({ createdAt: -1 });
-
         const pendingAcknowledgement = await OS.find({ status: 'Aguardando Ciência' })
             .populate('solicitante', 'name email sector')
             .sort({ createdAt: -1 });
@@ -102,14 +98,12 @@ const getOSs = asyncHandler(async (req, res) => {
         });
     }
     
-    // Fallback: Retorna ARRAY VAZIO (corrigido anteriormente)
     res.status(200).json([]);
 });
 
 // =============================================================
-// Funções Restauradas (Sem bugs)
+// updateOSStatus (COM A NOVA LÓGICA DE NOTIFICAÇÃO)
 // =============================================================
-
 const updateOSStatus = asyncHandler(async (req, res) => {
     const { status, rejectionReason } = req.body;
     const osId = req.params.id;
@@ -117,6 +111,12 @@ const updateOSStatus = asyncHandler(async (req, res) => {
 
     if (!os) {
         res.status(404); throw new Error('OS não encontrada');
+    }
+
+    // Impede a alteração de status de OS de Ciência por esta rota
+    if (os.type.includes('[Ciência]')) {
+        res.status(400);
+        throw new Error('OS de Ciência não pode ser aprovada ou reprovada, apenas confirmada.');
     }
 
     os.status = status;
@@ -130,8 +130,37 @@ const updateOSStatus = asyncHandler(async (req, res) => {
     }
 
     const updatedOS = await os.save();
+
+    // --- 2. LÓGICA DE NOTIFICAÇÃO ADICIONADA ---
+    try {
+        let notificationMessage = '';
+        if (status === 'Aprovada') {
+            notificationMessage = `Sua OS "${updatedOS.title}" foi Aprovada.`;
+        } else if (status === 'Reprovada') {
+            notificationMessage = `Sua OS "${updatedOS.title}" foi Reprovada.`;
+        }
+        
+        if (notificationMessage) {
+            await Notification.create({
+                user: updatedOS.solicitante, // ID do solicitante original
+                message: notificationMessage,
+                link: `/os/${updatedOS._id}` // Link para a página de detalhes
+            });
+        }
+    } catch (notificationError) {
+        // Se a notificação falhar, apenas registre no console,
+        // mas não impeça a resposta de sucesso da OS.
+        console.error("Falha ao criar notificação de status:", notificationError);
+    }
+    // --- FIM DA LÓGICA DE NOTIFICAÇÃO ---
+
     res.status(200).json(updatedOS);
 });
+
+
+// =============================================================
+// Funções restantes (sem alterações)
+// =============================================================
 
 const getOSById = asyncHandler(async (req, res) => { 
     const os = await OS.findById(req.params.id)
@@ -227,6 +256,18 @@ const acknowledgeOS = asyncHandler(async (req, res) => {
     os.aprovador = req.user._id;
     
     const updatedOS = await os.save();
+    
+    // --- LÓGICA DE NOTIFICAÇÃO (PARA O SOLICITANTE) PODE SER ADICIONADA AQUI TAMBÉM ---
+    try {
+         await Notification.create({
+            user: updatedOS.solicitante, // Notifica o solicitante original
+            message: `Sua OS de ciência "${updatedOS.title}" foi confirmada.`,
+            link: `/os/${updatedOS._id}`
+        });
+    } catch (notificationError) {
+         console.error("Falha ao criar notificação de ciência:", notificationError);
+    }
+    // --- FIM DA LÓGICA ---
 
     res.status(200).json(updatedOS);
 });
