@@ -1,12 +1,13 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { toast } from 'react-toastify'; // <-- IMPORTE O TOAST
+import { toast } from 'react-toastify'; 
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true); 
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -14,6 +15,7 @@ export const AuthProvider = ({ children }) => {
     if (storedUser) {
       setUser(JSON.parse(storedUser));
     }
+    setLoading(false); 
   }, []);
 
   const login = async (email, password) => {
@@ -26,7 +28,6 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       console.error("Falha no login", error);
-      // SUBSTITUA O ALERT AQUI
       toast.error('Email ou senha inválidos!');
     }
   };
@@ -38,7 +39,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
