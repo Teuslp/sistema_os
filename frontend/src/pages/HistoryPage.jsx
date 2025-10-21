@@ -71,10 +71,17 @@ const HistoryPage = () => {
                     className="transition"
                   >
                     <td className="px-6 py-4">{os.title}</td>
-                    <td className="px-6 py-4 text-gray-400">{os.solicitante.name}</td>
+                    {/* ============================================================= */}
+                    {/* CORREÇÃO AQUI                                                 */}
+                    {/* ============================================================= */}
+                    <td className="px-6 py-4 text-gray-400">
+                      {os.solicitante?.name || 'Não informado'}
+                    </td>
+                    {/* ============================================================= */}
                     <td className="px-6 py-4">
+                      {/* Corrigido para incluir 'Finalizada' */}
                       <span className={`px-3 py-1 text-xs font-semibold rounded-full 
-                        ${os.status === 'Aprovada' 
+                        ${(os.status === 'Aprovada' || os.status === 'Finalizada') 
                           ? 'bg-green-500/10 text-green-400 border border-green-500/30' 
                           : 'bg-red-500/10 text-red-400 border border-red-500/30'}`}>
                         {os.status}
