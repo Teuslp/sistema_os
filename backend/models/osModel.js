@@ -5,11 +5,12 @@ const osSchema = new mongoose.Schema({
   title: {
     type: String,
     required: [true, 'O título é obrigatório'],
-    trim: true, // Remove espaços em branco extras
+    trim: true,
   },
   status: {
     type: String,
-    enum: ['Pendente', 'Aprovada', 'Reprovada', 'Arquivada', 'Finalizada'], 
+    // ADICIONADO 'Aguardando Ciência'
+    enum: ['Pendente', 'Aprovada', 'Reprovada', 'Arquivada', 'Finalizada', 'Aguardando Ciência'], 
     default: 'Pendente',
   },
   type: {
@@ -34,7 +35,6 @@ const osSchema = new mongoose.Schema({
     type: String,
     trim: true,
     required: function() { 
-      // É obrigatório se o tipo NÃO for um tipo de 'Ciência'
       return !this.type.includes('[Ciência]'); 
     }
   },
@@ -44,7 +44,7 @@ const osSchema = new mongoose.Schema({
       return !this.type.includes('[Ciência]'); 
     },
     min: [0.01, 'O valor estimado deve ser maior que zero para OS com custo.'],
-    default: null, // Para permitir que seja nulo se não for obrigatório
+    default: null,
   },
   urgency: {
     type: String,
@@ -70,7 +70,7 @@ const osSchema = new mongoose.Schema({
     required: true,
     ref: 'User',
   },
-  aprovador: {
+  aprovador: { // Quem APROVOU/REPROVOU ou CONFIRMOU CIÊNCIA
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
   },
@@ -79,10 +79,9 @@ const osSchema = new mongoose.Schema({
   },
 
 }, {
-  timestamps: true, // Adiciona createdAt e updatedAt
+  timestamps: true,
 });
 
-// Adiciona um índice no campo 'status' para otimizar buscas (útil para dashboards)
 osSchema.index({ status: 1 });
 osSchema.index({ solicitante: 1 });
 osSchema.index({ type: 1 });

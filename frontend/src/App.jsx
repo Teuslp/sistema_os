@@ -17,7 +17,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         
         <Route element={<ProtectedRoute />}>
-          <Route element={<Layout />}> mas
+          <Route element={<Layout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/historico" element={<HistoryPage />} />
             <Route path="/os/new" element={<NewOSPage />} />

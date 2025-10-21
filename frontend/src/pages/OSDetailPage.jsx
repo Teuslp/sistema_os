@@ -55,6 +55,22 @@ const OSDetailPage = () => {
     }
   };
 
+  // --- NOVA FUNÇÃO ---
+  const handleAcknowledge = async () => {
+    setIsSubmitting(true);
+    try {
+      // Chama a nova rota definida no osRoutes.js
+      await api.put(`/os/${id}/acknowledge`); 
+      toast.success('Ciência confirmada com sucesso!');
+      setTimeout(() => navigate('/dashboard'), 1500); // Volta ao dashboard
+    } catch (err) {
+      console.error('Erro ao confirmar ciência:', err);
+      toast.error('Erro ao processar a solicitação.');
+      setIsSubmitting(false);
+    }
+  };
+  // --- FIM DA NOVA FUNÇÃO ---
+
   const handleReprovalSubmit = (e) => {
     e.preventDefault();
     if (!rejectionReason.trim()) return toast.warn('A justificativa é obrigatória.');
@@ -205,8 +221,9 @@ const OSDetailPage = () => {
               </div>
             )}
 
-            {/* Ações do Aprovador */}
-            {user.role === 'aprovador' && os.status === 'Pendente' && !isScienceType && (
+            {/* --- BLOCO DE AÇÃO 1: APROVAR/REPROVAR --- */}
+            {/* (Verificação atualizada para incluir admin) */}
+            {(user.role === 'aprovador' || user.role === 'admin') && os.status === 'Pendente' && !isScienceType && (
               <div>
                 <h2 className="text-xl font-bold text-gray-100 mb-4">Ações</h2>
                 <div className="flex gap-4">
@@ -229,6 +246,22 @@ const OSDetailPage = () => {
                 </div>
               </div>
             )}
+
+            {/* --- BLOCO DE AÇÃO 2: CONFIRMAR CIÊNCIA (NOVO) --- */}
+            {(user.role === 'aprovador' || user.role === 'admin') && os.status === 'Aguardando Ciência' && (
+              <div>
+                <h2 className="text-xl font-bold text-gray-100 mb-4">Ação Requerida</h2>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  onClick={handleAcknowledge}
+                  disabled={isSubmitting}
+                  className="w-full bg-blue-600 hover:bg-blue-700 py-2 rounded-md text-white font-medium disabled:bg-gray-500 disabled:cursor-wait"
+                >
+                  {isSubmitting ? 'Confirmando...' : 'Confirmar Ciência'}
+                </motion.button>
+              </div>
+            )}
+            {/* --- FIM DO NOVO BLOCO --- */}
           </motion.div>
 
           {/* Coluna Direita: Visualização do Arquivo */}
