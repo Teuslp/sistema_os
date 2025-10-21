@@ -20,9 +20,6 @@ const LoginPage = () => {
         className="w-full max-w-md px-8 py-10 mx-4 bg-[#181818] rounded-2xl shadow-lg border border-[#2a2a2a]"
       >
         <div className="text-center">
-          {/* ======================================= */}
-          {/* A LOGO SUBSTITUI O TEXTO AQUI */}
-          {/* ======================================= */}
           <img className="h-42 w-auto mx-auto" src="/logo.png" alt="Sistema OS Logo" />
           <p className="mt-4 text-gray-400">Entre com suas credenciais</p>
         </div>
