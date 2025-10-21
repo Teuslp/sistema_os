@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
-import Navbar from '../components/Navbar.jsx';
+// O Navbar não está sendo usado aqui, mas pode ser adicionado no Layout.jsx
+// import Navbar from '../components/Navbar.jsx'; 
 import StatCard from '../components/StatCard.jsx';
 import { Link } from 'react-router-dom';
 
@@ -63,7 +64,6 @@ const OSCard = ({ os }) => {
     );
 };
 
-
 const DashboardPage = () => {
   const { user } = useAuth();
   // Estados separados para as listas do aprovador/admin
@@ -77,6 +77,7 @@ const DashboardPage = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Este é o useEffect da sua versão MAIS NOVA, que está CORRETO.
     if (!user) { setLoading(false); return; }
     
     const fetchData = async () => {
@@ -89,21 +90,19 @@ const DashboardPage = () => {
       setStats(null);
 
       try {
-        // Busca a(s) lista(s) de OS apropriada(s)
         const osPromise = api.get('/os'); 
-        // Busca stats apenas se for aprovador
         const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null); 
         
         const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
         
         // Processa a resposta da API com base no role
         if (user.role === 'solicitante') {
+            // Se for solicitante, a API (corrigida) retorna um Array.
             setSolicitanteOsList(Array.isArray(osResponse?.data) ? osResponse.data : []);
         } else if (user.role === 'aprovador' || user.role === 'admin') {
             // A API retorna um objeto com as duas listas para aprovador/admin
             setPendingApprovalList(Array.isArray(osResponse?.data?.pendingApproval) ? osResponse.data.pendingApproval : []);
             setPendingAcknowledgementList(Array.isArray(osResponse?.data?.pendingAcknowledgement) ? osResponse.data.pendingAcknowledgement : []);
-            // Se for aprovador, também preenche os stats
              if (user.role === 'aprovador' && statsResponse?.data) { 
                 setStats(statsResponse.data);
             }
@@ -119,7 +118,7 @@ const DashboardPage = () => {
     fetchData();
   }, [user]);
 
-  // Filtros para o solicitante
+  // Filtros para o solicitante (da sua versão MAIS NOVA, que está CORRETA)
   const pendingOS = useMemo(() => solicitanteOsList.filter(os => os.status === 'Pendente' || os.status === 'Aguardando Ciência'), [solicitanteOsList]);
   const finishedOS = useMemo(() => solicitanteOsList.filter(os => os.status !== 'Pendente' && os.status !== 'Aguardando Ciência'), [solicitanteOsList]);
 
@@ -161,18 +160,41 @@ const DashboardPage = () => {
               {/* Conteúdo Principal */}
               <div className="space-y-12">
                 
-                {/* VISÃO SOLICITANTE */}
+                {/* ============================================================= */}
+                {/* VISÃO SOLICITANTE (CÓDIGO JSX RESTAURADO DO SEU ARQUIVO ANTIGO) */}
+                {/* ============================================================= */}
                 {user.role === 'solicitante' && (
                   <>
-                    <section>...</section> {/* Seção Pendentes */}
-                    <section>...</section> {/* Seção Finalizadas */}
+                    <section>
+                      <h2 className="text-xl font-semibold text-gray-200 mb-4">Pendentes ({pendingOS.length})</h2>
+                      <div className="space-y-4">
+                        {pendingOS.length > 0 ? (
+                          pendingOS.map(os => <OSCard key={os._id} os={os} />) 
+                        ) : (
+                          <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS pendente.</p>
+                        )}
+                      </div>
+                    </section>
+                    <section>
+                      <h2 className="text-xl font-semibold text-gray-200 mb-4">Finalizadas ({finishedOS.length})</h2>
+                      <div className="space-y-4">
+                        {finishedOS.length > 0 ? (
+                          finishedOS.map(os => <OSCard key={os._id} os={os} />)
+                        ) : (
+                          <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS finalizada.</p>
+                        )}
+                      </div>
+                    </section>
                   </>
                 )}
+                {/* ============================================================= */}
+                {/* FIM DO BLOCO RESTAURADO                                         */}
+                {/* ============================================================= */}
 
-                {/* VISÃO APROVADOR / ADMIN */}
+
+                {/* VISÃO APROVADOR / ADMIN (da sua versão MAIS NOVA, que está CORRETA) */}
                 {(user.role === 'aprovador' || user.role === 'admin') && (
                   <>
-                    {/* SEÇÃO "PARA SUA CIÊNCIA" */}
                     <section>
                       <h2 className="text-2xl font-bold text-blue-400 pb-4 border-b border-[#2a2a2a]">
                         Para sua Ciência ({pendingAcknowledgementList.length})
@@ -186,7 +208,6 @@ const DashboardPage = () => {
                       </div>
                     </section>
                   
-                    {/* SEÇÃO "CAIXA DE ENTRADA" (PENDENTES DE APROVAÇÃO) */}
                     <section>
                        <h2 className="text-2xl font-bold text-yellow-400 pb-4 border-b border-[#2a2a2a]">
                         Aguardando sua Aprovação ({pendingApprovalList.length})
