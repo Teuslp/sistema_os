@@ -1,11 +1,11 @@
 const asyncHandler = require('express-async-handler');
 const OS = require('../models/osModel');
 const User = require('../models/userModel');
-const Notification = require('../models/notificationModel'); // Garante que Notification está importado
+const Notification = require('../models/notificationModel');
 const axios = require('axios');
 
 const createOS = asyncHandler(async (req, res) => {
-    // 1. Extrai todos os campos possíveis do corpo da requisição
+    // Extrai todos os campos possíveis do corpo da requisição
     const { 
         title, 
         type, 
@@ -17,52 +17,45 @@ const createOS = asyncHandler(async (req, res) => {
         observation 
     } = req.body;
 
-    // Validações básicas (campos obrigatórios definidos no Model farão a validação final)
+    // Validações básicas
     if (!title || !type || !description) {
         res.status(400);
         throw new Error('Título, Tipo e Descrição são obrigatórios.');
     }
     
-    // Verifica campos obrigatórios condicionais (boa prática ter aqui também)
-    if ((type === 'Serviço com Custo' || type === 'Compra de Material') && (!costCenter || !estimatedValue)) {
+    // Verifica campos obrigatórios condicionais
+    const requiresCostFields = !type.includes('[Ciência]');
+    if (requiresCostFields && (!costCenter || !estimatedValue)) {
          res.status(400);
          throw new Error('Centro de Custo e Valor Estimado são obrigatórios para OS com custo.');
     }
 
-    // 2. Prepara os dados para salvar no banco
+    // Prepara os dados para salvar no banco
     const osData = {
-        title,
-        type,
-        description,
-        category,
-        costCenter,
-        estimatedValue,
-        urgency,
-        observation,
-        solicitante: req.user._id,
-        // Status inicial será definido com base no tipo
+        title, type, description, category, costCenter,
+        estimatedValue, urgency, observation, solicitante: req.user._id,
     };
 
     // Adiciona dados do arquivo se ele foi enviado
     if (req.file) {
-        osData.fileUrl = req.file.path;
+        osData.fileUrl = req.file.path; // Assume que o middleware já ajustou para eager/pdf se necessário
         osData.cloudinary_id = req.file.filename;
     }
 
-    // =============================================================
-    // 3. LÓGICA CONDICIONAL DE STATUS E NOTIFICAÇÃO
-    // =============================================================
+    // LÓGICA CONDICIONAL DE STATUS E NOTIFICAÇÃO
     let statusInicial;
     let usersToNotify = [];
     let notificationMessage = '';
 
     if (type.includes('[Ciência]')) { 
-        // Lógica para tipos 'Ciência'
         statusInicial = 'Finalizada'; 
-        usersToNotify = await User.find({ role: 'admin' });
+        // Busca Admins E Aprovadores para notificar
+        const admins = await User.find({ role: 'admin' });
+        const approvers = await User.find({ role: 'aprovador' });
+        usersToNotify = [...admins, ...approvers]; // Combina as duas listas
         notificationMessage = `Nova OS (${type}) "${title}" registrada por ${req.user.name} para ciência.`;
+
     } else { 
-        // Lógica para tipos que requerem aprovação (ex: 'Com Custo')
         statusInicial = 'Pendente'; 
         usersToNotify = await User.find({ role: 'aprovador' });
         notificationMessage = `Nova OS (${type}) "${title}" criada por ${req.user.name} aguarda sua aprovação.`;
@@ -70,12 +63,14 @@ const createOS = asyncHandler(async (req, res) => {
 
     osData.status = statusInicial; // Define o status no objeto de dados
 
-    // 4. Cria a OS no banco de dados
+    // Cria a OS no banco de dados
     const os = await OS.create(osData);
 
-    // 5. Cria as notificações se a OS foi criada e há usuários para notificar
+    // Cria as notificações se a OS foi criada e há usuários para notificar
     if (os && usersToNotify.length > 0) {
-        usersToNotify.forEach(async (userToNotify) => {
+        const uniqueUsersToNotify = [...new Map(usersToNotify.map(item => [item['id'], item])).values()];
+        
+        uniqueUsersToNotify.forEach(async (userToNotify) => {
             try {
                 await Notification.create({
                     user: userToNotify._id,
@@ -83,7 +78,6 @@ const createOS = asyncHandler(async (req, res) => {
                     link: `/os/${os._id}`,
                 });
             } catch (notificationError) {
-                // Loga o erro mas não impede a resposta principal
                 console.error(`Erro ao criar notificação para ${userToNotify.email}:`, notificationError);
             }
         });
@@ -91,8 +85,6 @@ const createOS = asyncHandler(async (req, res) => {
 
     res.status(201).json(os);
 });
-
-// --- As outras funções permanecem as mesmas ---
 
 const getOSs = asyncHandler(async (req, res) => {
     let query;
@@ -128,6 +120,7 @@ const updateOSStatus = asyncHandler(async (req, res) => {
     os.aprovador = req.user._id;
     const updatedOS = await os.save();
     if (updatedOS) {
+        // Notifica apenas o solicitante sobre a mudança de status (Aprovação/Reprovação)
         await Notification.create({
             user: os.solicitante,
             message: `Sua OS "${os.title}" foi ${status.toLowerCase()}.`,
@@ -138,7 +131,7 @@ const updateOSStatus = asyncHandler(async (req, res) => {
 });
 
 const getOSById = asyncHandler(async (req, res) => {
-    const os = await OS.findById(req.params.id).populate('solicitante', 'name email');
+    const os = await OS.findById(req.params.id).populate('solicitante', 'name email sector'); // Adicionado sector ao populate
     if (!os) {
         res.status(404);
         throw new Error('OS não encontrada');
@@ -159,10 +152,11 @@ const proxyOsFile = asyncHandler(async (req, res) => {
             throw new Error('URL do arquivo não fornecida');
         }
         const response = await axios({ method: 'GET', url: url, responseType: 'stream' });
-        res.setHeader('Content-Type', response.headers['content-type']);
+        // Repassa o Content-Type original
+        res.setHeader('Content-Type', response.headers['content-type']); 
         response.data.pipe(res);
     } catch (error) {
-        console.error('Erro no proxy do arquivo:', error);
+        console.error('Erro no proxy do arquivo:', error.response?.status, error.response?.statusText); // Log mais detalhado
         res.status(500).send('Não foi possível buscar o arquivo.');
     }
 });
@@ -171,11 +165,10 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
     const skip = (page - 1) * limit;
-    // Agora busca 'Finalizada' também para incluir as de Ciência
     const query = { status: { $in: ['Aprovada', 'Reprovada', 'Finalizada'] } }; 
     const totalItems = await OS.countDocuments(query);
     const historyList = await OS.find(query)
-        .populate('solicitante', 'name email')
+        .populate('solicitante', 'name email sector') // Adicionado sector
         .populate('aprovador', 'name email')
         .sort({ updatedAt: -1 })
         .limit(limit)
@@ -190,7 +183,6 @@ const getOSStats = asyncHandler(async (req, res) => {
         const stats = await OS.aggregate([
             {
                 $facet: {
-                    // Contagem de pendentes agora exclui as de ciência
                     "pendingCount": [{ $match: { status: 'Pendente', type: { $not: /\[Ciência\]/ } } }, { $count: 'total' }], 
                     "approvedLast30Days": [{ $match: { status: 'Aprovada', updatedAt: { $gte: thirtyDaysAgo } } }, { $count: 'total' }],
                     "reprovedLast30Days": [{ $match: { status: 'Reprovada', updatedAt: { $gte: thirtyDaysAgo } } }, { $count: 'total' }]
