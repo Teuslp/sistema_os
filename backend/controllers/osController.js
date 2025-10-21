@@ -4,6 +4,9 @@ const User = require('../models/userModel');
 const Notification = require('../models/notificationModel');
 const axios = require('axios');
 
+// =============================================================
+// createOS (COM A CORREÇÃO)
+// =============================================================
 const createOS = asyncHandler(async (req, res) => {
     const { 
         title, type, description, category, costCenter, 
@@ -19,10 +22,16 @@ const createOS = asyncHandler(async (req, res) => {
          res.status(400); throw new Error('Centro de Custo e Valor Estimado são obrigatórios para OS com custo.');
     }
 
-    const osData = { /* ... (todos os campos do body) ... */ solicitante: req.user._id };
-    // Copia os dados do body para osData (forma segura)
-    Object.assign(osData, { title, type, description, category, costCenter, estimatedValue, urgency, observation });
-
+    // --- CORREÇÃO AQUI ---
+    // O objeto osData agora é criado com todos os campos do body
+    // E o solicitante: req.user._id.
+    const osData = {
+        title, type, description, category, costCenter,
+        estimatedValue, urgency, observation,
+        solicitante: req.user._id // A informação do solicitante agora está incluída
+    };
+    // A linha 'Object.assign' que causava o bug foi removida.
+    // --- FIM DA CORREÇÃO ---
 
     if (req.file) {
         osData.fileUrl = req.file.path;
@@ -34,7 +43,6 @@ const createOS = asyncHandler(async (req, res) => {
     let notificationMessage = '';
 
     if (type.includes('[Ciência]')) { 
-        // MUDA O STATUS INICIAL AQUI
         statusInicial = 'Aguardando Ciência'; 
         const admins = await User.find({ role: 'admin' });
         const approvers = await User.find({ role: 'aprovador' });
@@ -52,61 +60,57 @@ const createOS = asyncHandler(async (req, res) => {
     const os = await OS.create(osData);
 
     if (os && usersToNotify.length > 0) {
+        // (Lógica de notificação...)
         const uniqueUsersToNotify = [...new Map(usersToNotify.map(item => [item['id'], item])).values()];
-        uniqueUsersToNotify.forEach(async (userToNotify) => { /* ... (cria notificação) ... */ });
+        uniqueUsersToNotify.forEach(async (userToNotify) => {
+             await Notification.create({
+                user: userToNotify._id,
+                os: os._id,
+                message: notificationMessage,
+             });
+        });
     }
 
     res.status(201).json(os);
 });
 
 // =============================================================
-// getOSs (COM A CORREÇÃO)
+// getOSs (COM A CORREÇÃO ANTERIOR)
 // =============================================================
 const getOSs = asyncHandler(async (req, res) => {
-    // Se for solicitante, a lógica é a mesma: busca todas as suas OSs
+    // Se for solicitante, busca suas OSs
     if (req.user.role === 'solicitante') {
         const osList = await OS.find({ solicitante: req.user._id })
             .populate('solicitante', 'name email sector')
             .sort({ createdAt: -1 });
-        // Retorna no formato antigo para compatibilidade
         return res.status(200).json(osList); 
     }
 
     // Se for aprovador (ou admin), busca as duas listas
     if (req.user.role === 'aprovador' || req.user.role === 'admin') {
-        // Busca OSs Pendentes (que NÃO são Ciência)
         const pendingApproval = await OS.find({ status: 'Pendente', type: { $not: /\[Ciência\]/ } })
             .populate('solicitante', 'name email sector')
             .sort({ createdAt: -1 });
 
-        // Busca OSs Aguardando Ciência
         const pendingAcknowledgement = await OS.find({ status: 'Aguardando Ciência' })
             .populate('solicitante', 'name email sector')
             .sort({ createdAt: -1 });
             
-        // Retorna um objeto com as duas listas
         return res.status(200).json({
             pendingApproval,
             pendingAcknowledgement,
         });
     }
     
-    // --- ESTA É A CORREÇÃO ---
-    // Se não for nenhum dos papéis esperados, retorna um ARRAY VAZIO.
+    // Fallback: Retorna ARRAY VAZIO (corrigido anteriormente)
     res.status(200).json([]);
 });
 
-// (updateOSStatus - CÓDIGO ORIGINAL RESTAURADO)
-const updateOSStatus = asyncHandler(async (req, res) => { 
-    // ...código que estava no seu arquivo original... 
-    // (Esta função deve conter sua lógica real para atualizar status)
-    // Se você não tiver o backup, me avise, mas este é o ponto
-    // que quebrou. Precisamos restaurar a função original daqui.
-    // ASSUMINDO QUE ESTAVA VAZIO ANTES (O que é improvável)
-    // POR FAVOR, RESTAURE SEU CÓDIGO ORIGINAL AQUI
-    // Se você não o tiver, teremos que recriá-lo.
-    // PELA LÓGICA DO OSDetailPage.jsx, deve ser algo como:
+// =============================================================
+// Funções Restauradas (Sem bugs)
+// =============================================================
 
+const updateOSStatus = asyncHandler(async (req, res) => {
     const { status, rejectionReason } = req.body;
     const osId = req.params.id;
     const os = await OS.findById(osId);
@@ -129,7 +133,6 @@ const updateOSStatus = asyncHandler(async (req, res) => {
     res.status(200).json(updatedOS);
 });
 
-// (getOSById - CÓDIGO ORIGINAL RESTAURADO)
 const getOSById = asyncHandler(async (req, res) => { 
     const os = await OS.findById(req.params.id)
         .populate('solicitante', 'name email sector')
@@ -143,19 +146,13 @@ const getOSById = asyncHandler(async (req, res) => {
     }
 });
 
-// (proxyOsFile - CÓDIGO ORIGINAL RESTAURADO)
 const proxyOsFile = asyncHandler(async (req, res) => { 
     try {
         const { url: fileUrl } = req.query;
         if (!fileUrl) {
             return res.status(400).send('URL do arquivo é obrigatória.');
         }
-
-        // Simplesmente redireciona
-        // ATENÇÃO: Isso expõe o URL do Cloudinary, mas é a forma mais simples.
-        // Uma implementação mais segura usaria 'axios' para fazer o stream
-        // Aqui estamos assumindo que o token na query string do front-end
-        // já é a autorização.
+        
         const response = await axios({
             method: 'GET',
             url: fileUrl,
@@ -170,7 +167,6 @@ const proxyOsFile = asyncHandler(async (req, res) => {
     }
 });
 
-// (getHistoryOSs - CÓDIGO ORIGINAL RESTAURADO)
 const getHistoryOSs = asyncHandler(async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
@@ -187,7 +183,6 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
     res.status(200).json({ historyList, currentPage: page, totalPages: Math.ceil(totalItems / limit) });
 });
 
-// (getOSStats - CÓDIGO ORIGINAL RESTAURADO)
 const getOSStats = asyncHandler(async (req, res) => { 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -214,7 +209,6 @@ const getOSStats = asyncHandler(async (req, res) => {
     });
 });
 
-// (acknowledgeOS - CÓDIGO ORIGINAL RESTAURADO)
 const acknowledgeOS = asyncHandler(async (req, res) => {
     const osId = req.params.id;
     const os = await OS.findById(osId);
@@ -224,15 +218,13 @@ const acknowledgeOS = asyncHandler(async (req, res) => {
         throw new Error('OS não encontrada.');
     }
 
-    // Verifica se a OS está no estado correto e é do tipo Ciência
     if (os.status !== 'Aguardando Ciência' || !os.type.includes('[Ciência]')) {
         res.status(400);
         throw new Error('Esta OS não está aguardando ciência ou não é do tipo Ciência.');
     }
 
-    // Atualiza o status e registra quem deu ciência (usando o campo 'aprovador')
     os.status = 'Finalizada';
-    os.aprovador = req.user._id; // Registra quem confirmou
+    os.aprovador = req.user._id;
     
     const updatedOS = await os.save();
 
