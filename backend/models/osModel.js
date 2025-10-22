@@ -1,5 +1,14 @@
 const mongoose = require('mongoose');
 
+// Objeto de custos do template OSI [cite: 13-16]
+const costsSchema = new mongoose.Schema({
+  dailyRate: { type: Number, default: 0 },
+  fuel: { type: Number, default: 0 },
+  food: { type: Number, default: 0 },
+  others: { type: Number, default: 0 },
+  othersDescription: { type: String, trim: true },
+}, { _id: false }); // _id: false para não criar subdocumento com ID
+
 const osSchema = new mongoose.Schema({
   // --- Campos Principais ---
   title: {
@@ -9,59 +18,69 @@ const osSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    // ADICIONADO 'Aguardando Ciência'
-    enum: ['Pendente', 'Aprovada', 'Reprovada', 'Arquivada', 'Finalizada', 'Aguardando Ciência'], 
-    default: 'Pendente',
+    // 'Pendente' removido, 'Pendente Financeiro' adicionado
+    enum: ['Pendente Financeiro', 'Aprovada', 'Reprovada', 'Arquivada', 'Finalizada', 'Aguardando Ciência'], 
+    required: true,
   },
   type: {
     type: String,
-    // ADICIONE AQUI OS TIPOS REAIS DEFINIDOS NA FASE 0.3
-    enum: ['Serviço com Custo', 'Compra de Material', 'Comunicado Interno [Ciência]', 'Solicitação de Acesso [Ciência]'], 
+    // Adicionado o novo tipo "OSI"
+    enum: [
+      'Serviço com Custo', // Este tipo será obsoleto, mas mantido por segurança
+      'Compra de Material', // Este tipo será obsoleto, mas mantido por segurança
+      'Comunicado Interno [Ciência]', 
+      'Solicitação de Acesso [Ciência]',
+      'OSI - Ordem de Serviço Interna' // Novo tipo que ativa o template
+    ], 
     required: [true, 'O tipo da OS é obrigatório'],
   },
-  
-  // --- Campos do Template de Exemplo ---
-  description: {
+  description: { // "Descreva o serviço solicitado" [cite: 9]
     type: String,
     required: [true, 'A descrição detalhada é obrigatória'],
     trim: true,
   },
-  category: {
-    type: String,
-    enum: ['Manutenção Predial', 'Marketing Digital', 'Equipamento TI', 'Benefícios RH', 'Financeiro', 'Outros'], 
-    trim: true,
-  },
-  costCenter: {
-    type: String,
-    trim: true,
-    required: function() { 
-      return !this.type.includes('[Ciência]'); 
-    }
-  },
-  estimatedValue: {
-    type: Number,
-    required: function() { 
-      return !this.type.includes('[Ciência]'); 
-    },
-    min: [0.01, 'O valor estimado deve ser maior que zero para OS com custo.'],
-    default: null,
-  },
-  urgency: {
-    type: String,
-    enum: ['Baixa', 'Média', 'Alta'],
-    default: 'Média',
-  },
 
-  // --- Campos Adicionais ---
-  observation: {
+  generalObservations: { 
     type: String, 
     trim: true,
   },
+
+  // --- Campos NOVOS do Template OSI ---
+  osNumber: { // "Nº" [cite: 2]
+    type: String,
+    trim: true,
+    unique: true,
+    sparse: true // Permite valores nulos não serem únicos (para OSs de Ciência)
+  },
+  executor: { // "Profissional Responsável" [cite: 5-6]
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  expectedExecutionDate: { // "Data prevista para execução" [cite: 6]
+    type: Date,
+  },
+  serviceType: { // "Descrição do Serviço" (Checkboxes) [cite: 8]
+    type: String,
+    enum: ['Documentação', 'Treinamento', 'Palestra', 'Visita Técnica', 'Outro'],
+  },
+  serviceTypeOther: { // "Outro:" [cite: 8]
+    type: String,
+    trim: true,
+  },
+  hasCost: { // "Custos Envolvidos" (Checkbox) [cite: 12]
+    type: Boolean,
+    default: false,
+  },
+  costs: { // "Custos Envolvidos" (Detalhes) [cite: 13-16]
+    type: costsSchema,
+    default: () => ({}),
+  },
+
   fileUrl: {
-    type: String, // Opcional
+    type: String, 
   },
   cloudinary_id: {
-    type: String, // Opcional
+    type: String, 
   },
   
   // --- Referências ---
@@ -70,7 +89,7 @@ const osSchema = new mongoose.Schema({
     required: true,
     ref: 'User',
   },
-  aprovador: { // Quem APROVOU/REPROVOU ou CONFIRMOU CIÊNCIA
+  aprovador: { 
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
   },

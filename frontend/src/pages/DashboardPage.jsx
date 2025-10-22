@@ -11,57 +11,68 @@ const StatusIcon = ({ status }) => {
   const base = "h-4 w-4 mr-1.5";
   // Ajustado para incluir 'Aguardando Ciência' com o ícone de pendente
   if (status === 'Pendente' || status === 'Aguardando Ciência')
-    return <svg className={`${base} text-yellow-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>;
+    return <svg className={`${base} text-yellow-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
   // Ajustado para incluir 'Finalizada' com o ícone de aprovada
   if (status === 'Aprovada' || status === 'Finalizada')
-    return <svg className={`${base} text-green-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>;
+    return <svg className={`${base} text-green-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
   if (status === 'Reprovada')
-    return <svg className={`${base} text-red-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>;
+    return <svg className={`${base} text-red-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
   return null;
 };
 
-// Componente OSCard ajustado para cores
+// =============================================================
+// COMPONENTE OSCard (Dentro do DashboardPage.jsx)
+// =============================================================
 const OSCard = ({ os }) => {
-    let statusBgColor = 'bg-gray-500/10 text-gray-400 border-gray-500/30'; // Default
-    if (os.status === 'Pendente' || os.status === 'Aguardando Ciência') {
-        statusBgColor = 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30';
-    } else if (os.status === 'Aprovada' || os.status === 'Finalizada') {
-        statusBgColor = 'bg-green-500/10 text-green-400 border border-green-500/30';
-    } else if (os.status === 'Reprovada') {
-        statusBgColor = 'bg-red-500/10 text-red-400 border border-red-500/30';
-    }
+  let statusBgColor = 'bg-gray-500/10 text-gray-400 border-gray-500/30'; // Default
 
-    return (
-      <motion.div
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-        className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all text-gray-100"
-      >
-        <Link to={`/os/${os._id}`}>
-          <div className="flex items-center justify-between">
-            <p className="text-lg font-semibold text-gray-100 truncate pr-4">{os.title || 'Título Indefinido'}</p>
-            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusBgColor}`}>
-              <StatusIcon status={os.status} />
-              {os.status || 'Status Indefinido'}
-            </span>
+  // ATUALIZADO: Status 'Pendente Financeiro' usa o ícone de pendente
+  if (os.status === 'Pendente Financeiro' || os.status === 'Aguardando Ciência') {
+    statusBgColor = 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30';
+  } else if (os.status === 'Aprovada' || os.status === 'Finalizada') {
+    statusBgColor = 'bg-green-500/10 text-green-400 border border-green-500/30';
+  } else if (os.status === 'Reprovada') {
+    statusBgColor = 'bg-red-500/10 text-red-400 border border-red-500/30';
+  }
+
+  const isOSI = os.type === 'OSI - Ordem de Serviço Interna';
+
+  return (
+    <motion.div
+      whileHover={{ scale: 1.02 }}
+      transition={{ duration: 0.2 }}
+      className="p-5 bg-[#181818] border border-[#2a2a2a] rounded-xl shadow hover:shadow-lg transition-all text-gray-100"
+    >
+      <Link to={`/os/${os._id}`}>
+        <div className="flex items-center justify-between">
+          {/* ATUALIZADO: Mostra o osNumber se for OSI */}
+          <p className="text-lg font-semibold text-gray-100 truncate pr-4">
+            {isOSI && os.osNumber ? (
+              <span className="text-blue-400 mr-2">[{os.osNumber}]</span>
+            ) : null}
+            {os.title || 'Título Indefinido'}
+          </p>
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusBgColor}`}>
+            <StatusIcon status={os.status} />
+            {os.status || 'Status Indefinido'}
+          </span>
+        </div>
+        <div className="mt-3 flex justify-between items-baseline">
+          <p className="text-sm text-gray-400">
+            Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Não informado'}</span>
+          </p>
+          <p className="text-xs text-gray-500">
+            {os.status === 'Aprovada' || os.status === 'Reprovada' || os.status === 'Finalizada' ? 'Atualizada em' : 'Criada em'} {new Date(os.updatedAt || os.createdAt).toLocaleDateString()}
+          </p>
+        </div>
+        {os.status === 'Reprovada' && os.rejectionReason && (
+          <div className="mt-3 pt-3 border-t border-[#2a2a2a]">
+            <p className="text-sm text-red-400"><strong>Motivo:</strong> {os.rejectionReason}</p>
           </div>
-          <div className="mt-3 flex justify-between items-baseline">
-            <p className="text-sm text-gray-400">
-              Solicitante: <span className="text-gray-200">{os.solicitante?.name || 'Não informado'}</span>
-            </p>
-            <p className="text-xs text-gray-500">
-              {/* Mostra data de atualização para finalizadas, criação para as outras */}
-              {os.status === 'Aprovada' || os.status === 'Reprovada' || os.status === 'Finalizada' ? 'Atualizada em' : 'Criada em'} {new Date(os.updatedAt || os.createdAt).toLocaleDateString()}
-            </p>
-          </div>
-           {os.status === 'Reprovada' && os.rejectionReason && (
-            <div className="mt-3 pt-3 border-t border-[#2a2a2a]">
-              <p className="text-sm text-red-400"><strong>Motivo:</strong> {os.rejectionReason}</p>
-            </div>
-          )}
-        </Link>
-      </motion.div>
-    );
+        )}
+      </Link>
+    </motion.div>
+  );
 };
 
 const DashboardPage = () => {
@@ -70,8 +81,8 @@ const DashboardPage = () => {
   const [pendingApprovalList, setPendingApprovalList] = useState([]);
   const [pendingAcknowledgementList, setPendingAcknowledgementList] = useState([]);
   // Estado unificado para solicitante
-  const [solicitanteOsList, setSolicitanteOsList] = useState([]); 
-  
+  const [solicitanteOsList, setSolicitanteOsList] = useState([]);
+
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -79,33 +90,33 @@ const DashboardPage = () => {
   useEffect(() => {
     // Este é o useEffect da sua versão MAIS NOVA, que está CORRETO.
     if (!user) { setLoading(false); return; }
-    
+
     const fetchData = async () => {
       setLoading(true);
       setError(null);
       // Limpa todos os estados de lista
-      setPendingApprovalList([]); 
+      setPendingApprovalList([]);
       setPendingAcknowledgementList([]);
       setSolicitanteOsList([]);
       setStats(null);
 
       try {
-        const osPromise = api.get('/os'); 
-        const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null); 
-        
+        const osPromise = api.get('/os');
+        const statsPromise = user.role === 'aprovador' ? api.get('/os/stats') : Promise.resolve(null);
+
         const [osResponse, statsResponse] = await Promise.all([osPromise, statsPromise]);
-        
+
         // Processa a resposta da API com base no role
         if (user.role === 'solicitante') {
-            // Se for solicitante, a API (corrigida) retorna um Array.
-            setSolicitanteOsList(Array.isArray(osResponse?.data) ? osResponse.data : []);
+          // Se for solicitante, a API (corrigida) retorna um Array.
+          setSolicitanteOsList(Array.isArray(osResponse?.data) ? osResponse.data : []);
         } else if (user.role === 'aprovador' || user.role === 'admin') {
-            // A API retorna um objeto com as duas listas para aprovador/admin
-            setPendingApprovalList(Array.isArray(osResponse?.data?.pendingApproval) ? osResponse.data.pendingApproval : []);
-            setPendingAcknowledgementList(Array.isArray(osResponse?.data?.pendingAcknowledgement) ? osResponse.data.pendingAcknowledgement : []);
-             if (user.role === 'aprovador' && statsResponse?.data) { 
-                setStats(statsResponse.data);
-            }
+          // A API retorna um objeto com as duas listas para aprovador/admin
+          setPendingApprovalList(Array.isArray(osResponse?.data?.pendingApproval) ? osResponse.data.pendingApproval : []);
+          setPendingAcknowledgementList(Array.isArray(osResponse?.data?.pendingAcknowledgement) ? osResponse.data.pendingAcknowledgement : []);
+          if (user.role === 'aprovador' && statsResponse?.data) {
+            setStats(statsResponse.data);
+          }
         }
 
       } catch (err) {
@@ -118,8 +129,12 @@ const DashboardPage = () => {
     fetchData();
   }, [user]);
 
-  // Filtros para o solicitante (da sua versão MAIS NOVA, que está CORRETA)
-  const pendingOS = useMemo(() => solicitanteOsList.filter(os => os.status === 'Pendente' || os.status === 'Aguardando Ciência'), [solicitanteOsList]);
+  const pendingOS = useMemo(() =>
+    solicitanteOsList.filter(os =>
+      os.status === 'Pendente Financeiro' || os.status === 'Aguardando Ciência'
+    ),
+    [solicitanteOsList]
+  );
   const finishedOS = useMemo(() => solicitanteOsList.filter(os => os.status !== 'Pendente' && os.status !== 'Aguardando Ciência'), [solicitanteOsList]);
 
   // Guarda de carregamento inicial
@@ -130,7 +145,7 @@ const DashboardPage = () => {
     <div className="font-inter text-gray-100">
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0">
-          
+
           {loading && <p className="text-gray-400 text-center mt-10">Carregando dados...</p>}
           {error && <p className="text-red-400 text-center mt-10">{error}</p>}
 
@@ -159,7 +174,7 @@ const DashboardPage = () => {
 
               {/* Conteúdo Principal */}
               <div className="space-y-12">
-                
+
                 {/* ============================================================= */}
                 {/* VISÃO SOLICITANTE (CÓDIGO JSX RESTAURADO DO SEU ARQUIVO ANTIGO) */}
                 {/* ============================================================= */}
@@ -169,7 +184,7 @@ const DashboardPage = () => {
                       <h2 className="text-xl font-semibold text-gray-200 mb-4">Pendentes ({pendingOS.length})</h2>
                       <div className="space-y-4">
                         {pendingOS.length > 0 ? (
-                          pendingOS.map(os => <OSCard key={os._id} os={os} />) 
+                          pendingOS.map(os => <OSCard key={os._id} os={os} />)
                         ) : (
                           <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS pendente.</p>
                         )}
@@ -207,13 +222,13 @@ const DashboardPage = () => {
                         )}
                       </div>
                     </section>
-                  
+
                     <section>
-                       <h2 className="text-2xl font-bold text-yellow-400 pb-4 border-b border-[#2a2a2a]">
+                      <h2 className="text-2xl font-bold text-yellow-400 pb-4 border-b border-[#2a2a2a]">
                         Aguardando sua Aprovação ({pendingApprovalList.length})
                       </h2>
                       <div className="mt-6 space-y-4">
-                         {pendingApprovalList.length > 0 ? (
+                        {pendingApprovalList.length > 0 ? (
                           pendingApprovalList.map(os => <OSCard key={os._id} os={os} />)
                         ) : (
                           <p className="text-gray-500 p-4 bg-[#181818] rounded-md shadow-sm border border-[#2a2a2a]">Nenhuma OS pendente de aprovação.</p>

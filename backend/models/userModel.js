@@ -28,6 +28,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: [true, 'O setor é obrigatório'], 
   },
+  position: {
+    type: String,
+    required: false, 
+    trim: true,
+  }
 }, {
   timestamps: true, 
 });
