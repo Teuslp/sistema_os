@@ -4,7 +4,9 @@ const User = require('../models/userModel');
 const Notification = require('../models/notificationModel');
 const axios = require('axios');
 const sendEmail = require('../config/emailService');
-const mongoose = require('mongoose'); // <-- IMPORTAR MONGOOSE
+const mongoose = require('mongoose');
+const path = require('path'); // <-- Adicionado para proxy
+const mime = require('mime-types'); // <-- Adicionado para proxy (lembre-se de instalar: npm install mime-types)
 
 // --- NOVA FUNÇÃO HELPER ---
 // Gera o próximo número de OS (ex: 2025.001)
@@ -104,12 +106,10 @@ const createOS = asyncHandler(async (req, res) => {
     }
     // --- FIM DA LÓGICA CORRIGIDA ---
 
-    // --- CORREÇÃO AQUI (Validação do Executor) ---
-    // Verifica se o 'executor' recebido do body é um ObjectId válido
+    // --- CORREÇÃO (Validação do Executor) ---
     if (executor && mongoose.Types.ObjectId.isValid(executor)) {
-      osData.executor = executor; // Só adiciona se for um ID válido
+      osData.executor = executor;
     } else if (executor) {
-      // Se foi enviado algo mas não é um ID, loga um aviso mas não trava
       console.warn(`Executor inválido recebido: '${executor}'. Ignorando campo.`);
     }
     // --- FIM DA CORREÇÃO ---
@@ -299,7 +299,7 @@ const getOSStats = asyncHandler(async (req, res) => {
 });
 
 // =============================================================
-// getOSById, getHistoryOSs, acknowledgeOS
+// getOSById
 // =============================================================
 const getOSById = asyncHandler(async (req, res) => {
   const os = await OS.findById(req.params.id)
@@ -315,10 +315,54 @@ const getOSById = asyncHandler(async (req, res) => {
   }
 });
 
+// =============================================================
+// proxyOsFile (IMPLEMENTADO E ATUALIZADO)
+// =============================================================
 const proxyOsFile = asyncHandler(async (req, res) => {
-  // Implementar se necessário
+  try {
+    const { url: fileUrl } = req.query;
+    if (!fileUrl) {
+      return res.status(400).send('URL do arquivo é obrigatória.');
+    }
+
+    // Tenta adivinhar o tipo de conteúdo pela URL
+    const contentType = mime.lookup(fileUrl) || 'application/octet-stream'; // Default genérico
+    console.log(`Proxying file: ${fileUrl} with Content-Type: ${contentType}`); // Log para debug
+
+    const response = await axios({
+      method: 'GET',
+      url: fileUrl,
+      responseType: 'stream',
+    });
+
+    // Define o Content-Type na resposta para o navegador
+    res.setHeader('Content-Type', contentType);
+
+    // Define Content-Disposition para tentar mostrar no navegador em vez de baixar (opcional)
+    // Pega o nome do arquivo da URL do Cloudinary
+    const filename = path.basename(new URL(fileUrl).pathname);
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+
+    // Envia o stream do arquivo para a resposta
+    response.data.pipe(res);
+
+  } catch (error) {
+    // Log detalhado do erro
+    if (error.response) {
+      console.error('Erro no proxy - Resposta do Axios:', error.response.status, error.response.statusText);
+    } else if (error.request) {
+      console.error('Erro no proxy - Sem resposta do Axios:', error.request);
+    } else {
+      console.error('Erro no proxy - Erro de configuração Axios:', error.message);
+    }
+    res.status(500).send('Erro ao buscar o arquivo.');
+  }
 });
 
+
+// =============================================================
+// getHistoryOSs
+// =============================================================
 const getHistoryOSs = asyncHandler(async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const limit = 10;
@@ -340,6 +384,9 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
   });
 });
 
+// =============================================================
+// acknowledgeOS
+// =============================================================
 const acknowledgeOS = asyncHandler(async (req, res) => {
   const osId = req.params.id;
   const os = await OS.findById(osId).populate('solicitante', 'name email');
