@@ -73,6 +73,7 @@ const OSICosts = ({ costs, hasCost }) => {
 };
 
 const OSIActions = ({ os, user, isOSI, isScience, isSubmitting, onApprove, onReject, onAcknowledge }) => {
+  // Only show actions for specific statuses and roles
   if (isOSI && os.status === 'Pendente Financeiro' && ['aprovador', 'admin'].includes(user.role)) {
     return (
       <section className="mt-8 pt-6 border-t border-gray-300">
@@ -99,7 +100,8 @@ const OSIActions = ({ os, user, isOSI, isScience, isSubmitting, onApprove, onRej
       </section>
     );
   }
-
+  
+  // No actions shown for old types or other statuses
   return null;
 };
 
@@ -191,8 +193,10 @@ const OSDetailPage = () => {
           <header className="border-b border-gray-300 pb-4 flex justify-between items-start flex-wrap gap-4">
             <div>
               <h1 className="text-3xl font-bold break-words">{os.title}</h1>
-              <p className="text-gray-600 mt-1">{os.type}</p>
-              {isOSI && <p className="text-gray-600 mt-1">Nº OS: {os.osNumber || 'N/A'}</p>}
+              {/* Display the actual 'type' from the OS object */}
+              <p className="text-gray-600 mt-1">{os.type || 'Tipo não especificado'}</p> 
+              {/* Show osNumber only if it's an OSI and exists */}
+              {isOSI && os.osNumber && <p className="text-gray-600 mt-1">Nº OS: {os.osNumber}</p>} 
               <p className="text-sm text-gray-500 mt-2">
                 Solicitado por: {os.solicitante?.name || 'N/A'} em {new Date(os.createdAt).toLocaleDateString('pt-BR')}
               </p>
@@ -202,11 +206,16 @@ const OSDetailPage = () => {
             </span>
           </header>
 
-          {/* RENDERIZAÇÃO CONDICIONAL */}
+          {/* ============================================================= */}
+          {/* RENDERIZAÇÃO CONDICIONAL COM FALLBACK */}
+          {/* ============================================================= */}
+
+          {/* --- BLOCO OSI --- */}
           {isOSI && (
             <>
               <OSIDetails os={os} />
               <OSICosts costs={os.costs} hasCost={os.hasCost} />
+              {/* Seção 5: Aprovações (OSI) */}
               <section className="bg-gray-50 p-4 rounded shadow-sm border border-gray-200">
                 <h2 className="bg-gray-200 px-2 py-1 font-semibold rounded text-gray-700 mb-3">5. Aprovações</h2>
                 <DetailRow
@@ -219,6 +228,7 @@ const OSDetailPage = () => {
                   </div>
                 )}
               </section>
+              {/* Seção 6: Observações (OSI) */}
               {os.generalObservations && (
                 <section className="bg-gray-50 p-4 rounded shadow-sm border border-gray-200">
                   <h2 className="bg-gray-200 px-2 py-1 font-semibold rounded text-gray-700 mb-2">6. Observações Gerais</h2>
@@ -228,6 +238,7 @@ const OSDetailPage = () => {
             </>
           )}
 
+          {/* --- BLOCO CIÊNCIA --- */}
           {isScience && (
             <section className="bg-gray-50 p-6 rounded shadow-sm border border-gray-200 space-y-4">
               <h2 className="text-xl font-bold text-gray-700 border-b border-gray-200 pb-2 mb-4">Detalhes da Comunicação</h2>
@@ -247,13 +258,51 @@ const OSDetailPage = () => {
               )}
             </section>
           )}
+          
+          {/* ============================================== */}
+          {/* --- NOVO BLOCO FALLBACK (Para Tipos Antigos) --- */}
+          {/* ============================================== */}
+          {!isOSI && !isScience && (
+              <section className="bg-gray-50 p-6 rounded shadow-sm border border-gray-200 space-y-4">
+                 <h2 className="text-xl font-bold text-gray-700 border-b border-gray-200 pb-2 mb-4">Detalhes da OS (Tipo Antigo)</h2>
+                 {/* Mostra solicitante (se existir) */}
+                 <DetailRow label="Solicitante" value={`${os.solicitante?.name || 'N/A'} (${os.solicitante?.sector || 'N/A'})`} />
+                 {/* Mostra aprovador/status finalizado (se existir) */}
+                  {os.aprovador && (os.status === 'Aprovada' || os.status === 'Reprovada' || os.status === 'Finalizada') && (
+                     <DetailRow label={os.status} value={`${os.aprovador.name} em ${new Date(os.updatedAt).toLocaleDateString('pt-BR')}`} />
+                 )}
+                 {/* Mostra motivo da reprovação (se existir) */}
+                 {os.status === 'Reprovada' && os.rejectionReason && (
+                    <div className="mt-2 pt-2 border-t border-gray-200 text-red-700">
+                       <strong>Motivo:</strong> {os.rejectionReason}
+                    </div>
+                  )}
+                 {/* Mostra descrição */}
+                 <div className="pt-2 border-t border-gray-200">
+                    <div className="font-semibold text-gray-700 mb-1">Descrição:</div>
+                    <p className="whitespace-pre-wrap text-gray-800">{os.description || 'Não informada'}</p>
+                 </div>
+                 {/* Mostra observações (se existir) */}
+                 {os.generalObservations && ( 
+                    <div className="pt-2 border-t border-gray-200">
+                       <div className="font-semibold text-gray-700 mb-1">Observações:</div>
+                       <p className="whitespace-pre-wrap text-gray-800">{os.generalObservations}</p>
+                    </div>
+                 )}
+            </section>
+          )}
+          {/* ============================================================= */}
+          {/* FIM DA RENDERIZAÇÃO CONDICIONAL */}
+          {/* ============================================================= */}
 
+
+          {/* Ações (Comum a todos os tipos agora) */}
           <OSIActions os={os} user={user} isOSI={isOSI} isScience={isScience} isSubmitting={isSubmitting}
             onApprove={() => handleUpdateStatus('Aprovada')}
             onReject={() => setIsModalOpen(true)}
             onAcknowledge={handleAcknowledge} />
 
-          {/* Anexo */}
+          {/* Anexo (Comum a todos os tipos) */}
           {fileToLoad ? (
             <section className="mt-8 pt-6 border-t border-gray-300">
               <h2 className="text-xl font-bold text-gray-700 mb-4">Anexo</h2>
@@ -286,6 +335,7 @@ const OSDetailPage = () => {
             placeholder="Informe a justificativa para reprovação..."
             className="w-full p-3 border border-gray-300 rounded resize-none focus:outline-none focus:ring-2 focus:ring-red-400"
             rows={5}
+            required
           />
           <div className="flex justify-end gap-4">
             <button type="button" onClick={() => setIsModalOpen(false)} className="py-2 px-4 rounded bg-gray-300 hover:bg-gray-400 transition-colors">
