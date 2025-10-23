@@ -186,6 +186,21 @@ const OSDetailPage = () => {
   else if (os.status === 'Aprovada' || os.status === 'Finalizada') statusColorClasses = 'bg-green-100 text-green-700 border border-green-300';
   else if (os.status === 'Reprovada') statusColorClasses = 'bg-red-100 text-red-700 border border-red-300';
 
+  // ==============================================
+  // CÁLCULO DA DATA DE EXPIRAÇÃO (REINTRODUZIDO)
+  // ==============================================
+  let expirationDate = null;
+  const targetStatuses = ['Aprovada', 'Reprovada', 'Finalizada'];
+  if (targetStatuses.includes(os.status) && os.fileUrl) {
+    const completionDate = new Date(os.updatedAt);
+    completionDate.setDate(completionDate.getDate() + 180); // Adiciona 180 dias
+    expirationDate = completionDate.toLocaleDateString('pt-BR');
+  }
+  // ==============================================
+  // FIM DO CÁLCULO
+  // ==============================================
+
+
   // =============================================================
   // CORREÇÃO: Removido bg-[#0f0f0f] e text-gray-100 do container
   // =============================================================
@@ -293,6 +308,21 @@ const OSDetailPage = () => {
           {/* FIM DA RENDERIZAÇÃO CONDICIONAL */}
           {/* ============================================================= */}
 
+          {/* ============================================== */}
+          {/* AVISO DE EXPIRAÇÃO (REINTRODUZIDO) */}
+          {/* ============================================== */}
+          {expirationDate && (
+            <div className="p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded-r shadow-sm mt-8"> {/* Adicionado mt-8 */}
+              <h3 className="font-semibold text-yellow-800">Aviso de Exclusão de Arquivo</h3>
+              <p className="mt-1 text-sm text-yellow-700">
+                O arquivo anexado a esta OS será excluído automaticamente em{' '}
+                <span className="font-bold">{expirationDate}</span> (180 dias após a conclusão).
+              </p>
+            </div>
+          )}
+          {/* ============================================== */}
+          {/* FIM DO AVISO */}
+          {/* ============================================== */}
 
           {/* Ações (Comum a todos os tipos agora) */}
           <OSIActions os={os} user={user} isOSI={isOSI} isScience={isScience} isSubmitting={isSubmitting}
@@ -331,12 +361,12 @@ const OSDetailPage = () => {
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
             placeholder="Informe a justificativa para reprovação..."
-            className="w-full p-3 border border-gray-300 rounded resize-none focus:outline-none focus:ring-2 focus:ring-red-400 text-gray-800" // Adicionado text-gray-800
+            className="w-full p-3 border border-gray-300 rounded resize-none focus:outline-none focus:ring-2 focus:ring-red-400 text-gray-800"
             rows={5}
             required
           />
           <div className="flex justify-end gap-4">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="py-2 px-4 rounded bg-gray-300 text-gray-800 hover:bg-gray-400 transition-colors"> {/* Adicionado text-gray-800 */}
+            <button type="button" onClick={() => setIsModalOpen(false)} className="py-2 px-4 rounded bg-gray-300 text-gray-800 hover:bg-gray-400 transition-colors">
               Cancelar
             </button>
             <button type="submit" disabled={isSubmitting} className="py-2 px-6 rounded bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300 transition-colors">
