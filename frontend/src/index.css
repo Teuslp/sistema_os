@@ -1,1 +1,14 @@
 @import "tailwindcss";
+@import "@fontsource/inter";
+
+@layer base {
+  body {
+    @apply bg-gray-100 text-gray-800 font-sans antialiased;
+  }
+
+  input, select, textarea {
+    @apply bg-white border border-gray-300 rounded-md shadow-sm 
+           px-3 py-2 text-gray-900 
+           focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500;
+  }
+}

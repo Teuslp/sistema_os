@@ -6,6 +6,9 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        inter: ['"Inter"', 'sans-serif'], 
+      },
       animation: {
         'gradient-pan': 'gradient-pan 3s linear infinite alternate',
       },

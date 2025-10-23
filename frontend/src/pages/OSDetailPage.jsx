@@ -100,7 +100,7 @@ const OSIActions = ({ os, user, isOSI, isScience, isSubmitting, onApprove, onRej
       </section>
     );
   }
-  
+
   // No actions shown for old types or other statuses
   return null;
 };
@@ -168,35 +168,40 @@ const OSDetailPage = () => {
     setIsModalOpen(false);
   };
 
-  if (loading || !user) return <div className="min-h-screen flex items-center justify-center text-gray-300 bg-[#0f0f0f]">Carregando...</div>;
-  if (error) return <div className="min-h-screen flex items-center justify-center text-red-500 bg-[#0f0f0f]">{error}</div>;
-  if (!os) return <div className="min-h-screen flex items-center justify-center text-red-500 bg-[#0f0f0f]">OS não encontrada.</div>;
+  // --- Telas de Loading e Erro (com fundo claro) ---
+  if (loading || !user) return <div className="min-h-screen flex items-center justify-center text-gray-500 bg-gray-100 pt-16">Carregando...</div>;
+  if (error) return <div className="min-h-screen flex items-center justify-center text-red-600 bg-gray-100 pt-16">{error}</div>;
+  if (!os) return <div className="min-h-screen flex items-center justify-center text-red-600 bg-gray-100 pt-16">OS não encontrada.</div>;
 
+  // --- Definições de Variáveis (como antes) ---
   const apiRoot = baseURL.replace('/api', '');
   const fileToLoad = os.fileUrl ? `${apiRoot}/api/os/file-proxy?url=${encodeURIComponent(os.fileUrl)}&token=${user.token}` : null;
   const isOSI = os.type === 'OSI - Ordem de Serviço Interna';
   const isScience = os.type?.includes('[Ciência]');
   const isImage = isImageUrl(os.fileUrl);
 
+  // Status Color Logic (como antes)
   let statusColorClasses = 'bg-gray-200 text-gray-700';
   if (os.status === 'Pendente Financeiro' || os.status === 'Aguardando Ciência') statusColorClasses = 'bg-yellow-100 text-yellow-700 border border-yellow-300';
   else if (os.status === 'Aprovada' || os.status === 'Finalizada') statusColorClasses = 'bg-green-100 text-green-700 border border-green-300';
   else if (os.status === 'Reprovada') statusColorClasses = 'bg-red-100 text-red-700 border border-red-300';
 
+  // =============================================================
+  // CORREÇÃO: Removido bg-[#0f0f0f] e text-gray-100 do container
+  // =============================================================
   return (
-    <div className="bg-[#0f0f0f] min-h-screen font-sans text-gray-100">
+    <div className="min-h-screen font-sans"> {/* Fundo virá do body/Layout */}
       <Navbar />
-      <main className="py-10 px-6 flex justify-center">
+      {/* pt-24 para compensar navbar fixa */}
+      <main className="py-10 px-6 flex justify-center pt-24">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white text-gray-800 rounded-xl shadow-2xl w-full max-w-5xl p-10 space-y-8">
 
           {/* Cabeçalho Comum */}
           <header className="border-b border-gray-300 pb-4 flex justify-between items-start flex-wrap gap-4">
             <div>
               <h1 className="text-3xl font-bold break-words">{os.title}</h1>
-              {/* Display the actual 'type' from the OS object */}
-              <p className="text-gray-600 mt-1">{os.type || 'Tipo não especificado'}</p> 
-              {/* Show osNumber only if it's an OSI and exists */}
-              {isOSI && os.osNumber && <p className="text-gray-600 mt-1">Nº OS: {os.osNumber}</p>} 
+              <p className="text-gray-600 mt-1">{os.type || 'Tipo não especificado'}</p>
+              {isOSI && os.osNumber && <p className="text-gray-600 mt-1">Nº OS: {os.osNumber}</p>}
               <p className="text-sm text-gray-500 mt-2">
                 Solicitado por: {os.solicitante?.name || 'N/A'} em {new Date(os.createdAt).toLocaleDateString('pt-BR')}
               </p>
@@ -258,32 +263,25 @@ const OSDetailPage = () => {
               )}
             </section>
           )}
-          
-          {/* ============================================== */}
-          {/* --- NOVO BLOCO FALLBACK (Para Tipos Antigos) --- */}
-          {/* ============================================== */}
+
+          {/* --- BLOCO FALLBACK (Para Tipos Antigos) --- */}
           {!isOSI && !isScience && (
               <section className="bg-gray-50 p-6 rounded shadow-sm border border-gray-200 space-y-4">
-                 <h2 className="text-xl font-bold text-gray-700 border-b border-gray-200 pb-2 mb-4">Detalhes da OS (Tipo Antigo)</h2>
-                 {/* Mostra solicitante (se existir) */}
+                 <h2 className="text-xl font-bold text-gray-700 border-b border-gray-200 pb-2 mb-4">Detalhes da OS (Tipo Antigo/Desconhecido)</h2>
                  <DetailRow label="Solicitante" value={`${os.solicitante?.name || 'N/A'} (${os.solicitante?.sector || 'N/A'})`} />
-                 {/* Mostra aprovador/status finalizado (se existir) */}
                   {os.aprovador && (os.status === 'Aprovada' || os.status === 'Reprovada' || os.status === 'Finalizada') && (
                      <DetailRow label={os.status} value={`${os.aprovador.name} em ${new Date(os.updatedAt).toLocaleDateString('pt-BR')}`} />
                  )}
-                 {/* Mostra motivo da reprovação (se existir) */}
                  {os.status === 'Reprovada' && os.rejectionReason && (
                     <div className="mt-2 pt-2 border-t border-gray-200 text-red-700">
                        <strong>Motivo:</strong> {os.rejectionReason}
                     </div>
                   )}
-                 {/* Mostra descrição */}
                  <div className="pt-2 border-t border-gray-200">
                     <div className="font-semibold text-gray-700 mb-1">Descrição:</div>
                     <p className="whitespace-pre-wrap text-gray-800">{os.description || 'Não informada'}</p>
                  </div>
-                 {/* Mostra observações (se existir) */}
-                 {os.generalObservations && ( 
+                 {os.generalObservations && (
                     <div className="pt-2 border-t border-gray-200">
                        <div className="font-semibold text-gray-700 mb-1">Observações:</div>
                        <p className="whitespace-pre-wrap text-gray-800">{os.generalObservations}</p>
@@ -333,15 +331,15 @@ const OSDetailPage = () => {
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
             placeholder="Informe a justificativa para reprovação..."
-            className="w-full p-3 border border-gray-300 rounded resize-none focus:outline-none focus:ring-2 focus:ring-red-400"
+            className="w-full p-3 border border-gray-300 rounded resize-none focus:outline-none focus:ring-2 focus:ring-red-400 text-gray-800" // Adicionado text-gray-800
             rows={5}
             required
           />
           <div className="flex justify-end gap-4">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="py-2 px-4 rounded bg-gray-300 hover:bg-gray-400 transition-colors">
+            <button type="button" onClick={() => setIsModalOpen(false)} className="py-2 px-4 rounded bg-gray-300 text-gray-800 hover:bg-gray-400 transition-colors"> {/* Adicionado text-gray-800 */}
               Cancelar
             </button>
-            <button type="submit" disabled={isSubmitting} className="py-2 px-6 rounded bg-red-600 text-white hover:bg-red-700 transition-colors">
+            <button type="submit" disabled={isSubmitting} className="py-2 px-6 rounded bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300 transition-colors">
               {isSubmitting ? 'Enviando...' : 'Enviar'}
             </button>
           </div>
