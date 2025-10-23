@@ -26,14 +26,13 @@ const OSDetailHeader = ({ os, handlePrint }) => {
           Solicitado por: {os.solicitante?.name || 'N/A'} em {new Date(os.createdAt).toLocaleDateString('pt-BR')}
         </p>
       </div>
-      <div className="flex items-center gap-4"> {/* Container para status e botão */}
+      <div className="flex items-center gap-4">
         <span className={`inline-block px-3 py-1 text-sm font-semibold rounded-full whitespace-nowrap ${statusColorClasses} print:border print:border-black print:text-black print:bg-transparent`}>
           {os.status}
         </span>
-        {/* BOTÃO IMPRIMIR chama handlePrint diretamente */}
         <button
-          onClick={handlePrint} // <--- Chama diretamente a prop
-          className="ml-auto p-2 bg-gray-100 text-gray-600 rounded hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 print:hidden" // Esconde na impressão
+          onClick={handlePrint} 
+          className="ml-auto p-2 bg-blue-100 text-blue-700 rounded-md border border-blue-200 shadow-sm hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 print:hidden transition-colors"
           title="Imprimir OS"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
