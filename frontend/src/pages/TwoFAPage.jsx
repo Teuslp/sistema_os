@@ -8,14 +8,25 @@ const TwoFAPage = () => {
   const { verify2FA, loading } = useAuth();
   const location = useLocation();
   const email = location.state?.email; // email passado da LoginPage
+  
+  // ==========================
+  // --- ADICIONE ESTA LINHA ---
+  // ==========================
+  const tempToken = location.state?.tempToken; // Captura o tempToken
+  // ==========================
+
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
 
   const onSubmit = async (data) => {
-    await verify2FA(email, data.code);
+    // =============================================
+    // --- ATUALIZE ESTA LINHA PARA ENVIAR O TOKEN ---
+    // =============================================
+    await verify2FA(email, data.code, tempToken);
   };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 text-gray-800 font-inter">
+      {/* O restante do seu JSX permanece o mesmo... */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

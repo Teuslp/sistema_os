@@ -99,7 +99,7 @@ const verifyLogin2FAByEmail = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findById(decoded.id);
-  if (!user || user.email !== email || user.twoFactorCode !== code || user.twoFactorCodeExpires < Date.now()) {
+  if (!user || user.email !== email || user.twoFactorCode !== String(code) || user.twoFactorCodeExpires < Date.now()) {
     res.status(401);
     throw new Error('Código de verificação inválido ou expirado.');
   }
@@ -285,8 +285,8 @@ const getCurrentUserProfile = asyncHandler(async (req, res) => {
 // =============================================================
 // Exporta todas as funções, incluindo as originais e as novas
 module.exports = {
-  loginUser, 
-  verifyLogin2FAByEmail, 
+  loginUser,
+  verifyLogin2FAByEmail,
   adminRegisterUser,
   getAllUsers,
   getUserById,
