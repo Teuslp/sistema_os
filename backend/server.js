@@ -32,6 +32,7 @@ if (missingVars.length > 0) {
 connectDB();
 
 const app = express();
+app.set('trust proxy', 1);
 
 // --- Configuração do CORS ---
 const whiteList = [
