@@ -3,13 +3,55 @@ const OS = require('../models/osModel');
 const User = require('../models/userModel');
 const Notification = require('../models/notificationModel');
 const axios = require('axios');
-const sendEmail = require('../config/emailService');
 const mongoose = require('mongoose');
-const path = require('path'); // <-- Adicionado para proxy
-const mime = require('mime-types'); // <-- Adicionado para proxy (lembre-se de instalar: npm install mime-types)
+const path = require('path');
+const mime = require('mime-types');
 
-// --- NOVA FUNÇÃO HELPER ---
-// Gera o próximo número de OS (ex: 2025.001)
+// =============================================================
+// --- FUNÇÃO HELPER DE EMAIL (EmailJS para Notificações) ---
+// =============================================================
+const sendNotificationEmailJS = async (user, subject, message, linkUrl) => {
+  if (!user || !user.email) return;
+
+  const {
+    EMAILJS_SERVICE_ID,
+    EMAILJS_TEMPLATE_ID_NOTIFICATION,
+    EMAILJS_PRIVATE_KEY
+  } = process.env;
+
+  if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID_NOTIFICATION || !EMAILJS_PRIVATE_KEY) {
+    console.error('❌ EmailJS (Notificação) não configurado. Variáveis de ambiente ausentes.');
+    return;
+  }
+
+  const data = {
+    service_id: EMAILJS_SERVICE_ID,
+    template_id: EMAILJS_TEMPLATE_ID_NOTIFICATION,
+    accessToken: EMAILJS_PRIVATE_KEY,
+    template_params: {
+      to_email: user.email,
+      to_name: user.name || 'Usuário',
+      subject,
+      message_line: message,
+      link_url: linkUrl,
+      link_text: 'Clique aqui para ver os detalhes',
+    },
+  };
+
+  try {
+    await axios.post('https://api.emailjs.com/api/v1.0/email/send', data, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    console.log(`✅ Notificação (EmailJS) enviada para: ${user.email}`);
+  } catch (error) {
+    const errorMsg = error.response ? error.response.data : error.message;
+    console.error(`❌ Erro ao enviar notificação (EmailJS) para ${user.email}:`, errorMsg);
+  }
+};
+
+// =============================================================
+// --- HELPER: Gerar próximo número de OS ---
+// =============================================================
 const getNextOSNumber = async () => {
   const currentYear = new Date().getFullYear();
   const lastOS = await OS.findOne({ osNumber: { $regex: `^${currentYear}` } })
@@ -23,32 +65,27 @@ const getNextOSNumber = async () => {
 
   return `${currentYear}.${String(nextSequential).padStart(3, '0')}`;
 };
-// --- FIM DA FUNÇÃO HELPER ---
 
 // =============================================================
-// createOS (COM A CORREÇÃO DO EXECUTOR E OS LOGS)
+// createOS
 // =============================================================
 const createOS = asyncHandler(async (req, res) => {
   console.log('>>> Iniciando criação de OS');
   console.log('Tipo recebido no body:', req.body.type);
-  
+
   const {
-    title, type, description, generalObservations,
-    serviceType, serviceTypeOther,
-    executor, // <<< Pegamos o valor do body
+    title,
+    type,
+    description,
+    generalObservations,
+    serviceType,
+    serviceTypeOther,
+    executor,
     expectedExecutionDate
   } = req.body;
 
-  // --- CORREÇÃO DE TIPO (Boolean) E DECLARAÇÃO ---
-  const hasCost = req.body.hasCost === 'true'; // Converte "false" (string) para false (boolean)
+  const hasCost = req.body.hasCost === 'true';
   const costsString = req.body.costs;
-  // --- FIM DA CORREÇÃO ---
-
-  // --- LOGS MOVIDOS PARA O LOCAL CORRETO (DEPOIS DA DECLARAÇÃO) ---
-  console.log('Tipo (da const):', type);
-  console.log('hasCost (convertido para boolean):', hasCost);
-  console.log('costsString (string):', costsString);
-  // --- FIM DOS LOGS ---
 
   if (!title || !type || !description) {
     res.status(400);
@@ -56,7 +93,10 @@ const createOS = asyncHandler(async (req, res) => {
   }
 
   const osData = {
-    title, type, description, generalObservations,
+    title,
+    type,
+    description,
+    generalObservations,
     solicitante: req.user._id,
   };
 
@@ -64,7 +104,7 @@ const createOS = asyncHandler(async (req, res) => {
   let usersToNotify = [];
   let notificationMessage = '';
 
-  // FLUXO 1: OS de Ciência
+  // --- FLUXO 1: OS de Ciência ---
   if (type.includes('[Ciência]')) {
     console.log('>>> Rota: Fluxo de Ciência');
     statusInicial = 'Aguardando Ciência';
@@ -73,26 +113,24 @@ const createOS = asyncHandler(async (req, res) => {
     usersToNotify = [...admins, ...approvers];
     notificationMessage = `Nova OS (${type}) "${title}" registrada por ${req.user.name} aguarda ciência.`;
 
-  // FLUXO 2: OSI - Ordem de Serviço Interna
+  // --- FLUXO 2: OSI (Ordem de Serviço Interna) ---
   } else if (type === 'OSI - Ordem de Serviço Interna') {
     console.log('>>> Rota: Fluxo OSI');
+
     if (!serviceType) {
       res.status(400);
-      throw new Error('O Tipo de Serviço (Documentação, Treinamento, etc.) é obrigatório.');
+      throw new Error('O Tipo de Serviço é obrigatório.');
     }
 
     osData.osNumber = await getNextOSNumber();
     osData.serviceType = serviceType;
     if (serviceType === 'Outro') osData.serviceTypeOther = serviceTypeOther;
+    osData.hasCost = hasCost;
 
-    // --- LÓGICA CORRIGIDA (usando o booleano 'hasCost') ---
-    osData.hasCost = hasCost; // Salva o booleano CORRETO
-    
-    console.log('hasCost booleano é:', hasCost);
-    if (hasCost) { 
-      console.log('>>> Rota: OS com custos');
+    if (hasCost) {
       if (!costsString) {
-          res.status(400); throw new Error('Detalhes de custos são obrigatórios quando "Custos Envolvidos" está marcado.');
+        res.status(400);
+        throw new Error('Detalhes de custos são obrigatórios quando "Custos Envolvidos" está marcado.');
       }
       try {
         osData.costs = JSON.parse(costsString);
@@ -101,18 +139,13 @@ const createOS = asyncHandler(async (req, res) => {
         res.status(400);
         throw new Error('Formato de custos inválido.');
       }
-    } else {
-      console.log('>>> Rota: OS sem custos');
     }
-    // --- FIM DA LÓGICA CORRIGIDA ---
 
-    // --- CORREÇÃO (Validação do Executor) ---
     if (executor && mongoose.Types.ObjectId.isValid(executor)) {
       osData.executor = executor;
     } else if (executor) {
       console.warn(`Executor inválido recebido: '${executor}'. Ignorando campo.`);
     }
-    // --- FIM DA CORREÇÃO ---
 
     if (expectedExecutionDate) osData.expectedExecutionDate = expectedExecutionDate;
 
@@ -122,8 +155,8 @@ const createOS = asyncHandler(async (req, res) => {
     usersToNotify = [...approvers, ...admins];
     notificationMessage = `Nova OSI "${title}" (${osData.osNumber}) aguarda sua aprovação financeira.`;
 
+  // --- FLUXO 3: Fallback ---
   } else {
-    // Fallback para tipos antigos (Serviço com Custo, Compra de Material)
     console.log('>>> Rota: Fallback (Tipo antigo)');
     statusInicial = 'Pendente Financeiro';
     const approvers = await User.find({ role: 'aprovador' });
@@ -137,34 +170,28 @@ const createOS = asyncHandler(async (req, res) => {
     osData.fileUrl = req.file.path;
     osData.cloudinary_id = req.file.filename;
   }
-  
-  console.log('>>> Tentando criar OS com dados:', osData);
+
   const os = await OS.create(osData);
   console.log('>>> OS criada com sucesso:', os._id);
 
-  // --- LÓGICA DE NOTIFICAÇÃO ---
+  // --- Notificações + EmailJS ---
   if (os && usersToNotify.length > 0) {
     const link = `/os/${os._id}`;
-    const uniqueUsersToNotify = [...new Map(usersToNotify.map(item => [item.id, item])).values()];
+    const uniqueUsers = [...new Map(usersToNotify.map(u => [u.id, u])).values()];
 
-    const notifications = uniqueUsersToNotify.map(userToNotify => ({
-      user: userToNotify._id,
+    const notifications = uniqueUsers.map(user => ({
+      user: user._id,
       message: notificationMessage,
       link
     }));
 
     if (notifications.length > 0) {
       await Notification.insertMany(notifications);
-
       const emailSubject = `Nova OS: ${title}`;
       const frontendUrl = process.env.FRONTEND_URL || 'https://sistema-os-app.vercel.app';
-      const emailText = `${notificationMessage}\n\nPara ver a OS, acesse: ${frontendUrl}${link}`;
-      const emailHtml = `<p>${notificationMessage}</p><p><a href="${frontendUrl}${link}">Clique aqui para ver a OS</a></p>`;
-
-      for (const userToNotify of uniqueUsersToNotify) {
-        if (userToNotify.email) {
-          sendEmail(userToNotify.email, emailSubject, emailText, emailHtml);
-        }
+      const fullLink = `${frontendUrl}${link}`;
+      for (const user of uniqueUsers) {
+        sendNotificationEmailJS(user, emailSubject, notificationMessage, fullLink);
       }
     }
   }
@@ -211,7 +238,7 @@ const updateOSStatus = asyncHandler(async (req, res) => {
 
   if (!os) {
     res.status(404);
-    throw new Error('OS não encontrada');
+    throw new Error('OS não encontrada.');
   }
 
   if (os.type.includes('[Ciência]')) {
@@ -221,49 +248,43 @@ const updateOSStatus = asyncHandler(async (req, res) => {
 
   if (os.status !== 'Pendente Financeiro') {
     res.status(400);
-    throw new Error(`Esta OS não está pendente de aprovação (Status atual: ${os.status})`);
+    throw new Error(`Esta OS não está pendente de aprovação (Status atual: ${os.status}).`);
   }
 
   os.status = status;
   os.aprovador = req.user._id;
 
-  if (status === 'Reprovada') {
-    if (!rejectionReason) {
-      res.status(400);
-      throw new Error('Justificativa é obrigatória para reprovação.');
-    }
-    os.rejectionReason = rejectionReason;
+  if (status === 'Reprovada' && !rejectionReason) {
+    res.status(400);
+    throw new Error('Justificativa é obrigatória para reprovação.');
   }
+  if (rejectionReason) os.rejectionReason = rejectionReason;
 
   const updatedOS = await os.save();
 
   try {
-    let notificationMessage = '';
-    if (status === 'Aprovada') {
-      notificationMessage = `Sua OS "${updatedOS.title}" foi Aprovada.`;
-    } else if (status === 'Reprovada') {
-      notificationMessage = `Sua OS "${updatedOS.title}" foi Reprovada.`;
-    }
+    let message = '';
+    if (status === 'Aprovada') message = `Sua OS "${updatedOS.title}" foi Aprovada.`;
+    else if (status === 'Reprovada') message = `Sua OS "${updatedOS.title}" foi Reprovada.`;
 
-    if (notificationMessage && os.solicitante) {
-      const notificationLink = `/os/${updatedOS._id}`;
+    if (message && os.solicitante) {
+      const link = `/os/${updatedOS._id}`;
       const frontendUrl = process.env.FRONTEND_URL || 'https://sistema-os-app.vercel.app';
+      const fullLink = `${frontendUrl}${link}`;
 
       await Notification.create({
         user: updatedOS.solicitante._id,
-        message: notificationMessage,
-        link: notificationLink
+        message,
+        link,
       });
 
       if (os.solicitante.email) {
-        const emailSubject = `Atualização da OS: ${updatedOS.title} foi ${status}`;
-        const emailText = `${notificationMessage}\n\nPara ver a OS, acesse: ${frontendUrl}${notificationLink}`;
-        const emailHtml = `<p>${notificationMessage}</p><p><a href="${frontendUrl}${notificationLink}">Clique aqui para ver os detalhes</a></p>`;
-        sendEmail(os.solicitante.email, emailSubject, emailText, emailHtml);
+        const subject = `Atualização da OS: ${updatedOS.title} foi ${status}`;
+        sendNotificationEmailJS(os.solicitante, subject, message, fullLink);
       }
     }
-  } catch (notificationError) {
-    console.error('Falha ao criar notificação de status:', notificationError);
+  } catch (err) {
+    console.error('Falha ao criar notificação de status:', err);
   }
 
   res.status(200).json(updatedOS);
@@ -294,7 +315,7 @@ const getOSStats = asyncHandler(async (req, res) => {
   res.status(200).json({
     pendingCount,
     approvedLast30Days,
-    reprovedLast30Days
+    reprovedLast30Days,
   });
 });
 
@@ -307,16 +328,16 @@ const getOSById = asyncHandler(async (req, res) => {
     .populate('aprovador', 'name email position')
     .populate('executor', 'name email position');
 
-  if (os) {
-    res.json(os);
-  } else {
+  if (!os) {
     res.status(404);
-    throw new Error('OS não encontrada');
+    throw new Error('OS não encontrada.');
   }
+
+  res.json(os);
 });
 
 // =============================================================
-// proxyOsFile (IMPLEMENTADO E ATUALIZADO)
+// proxyOsFile
 // =============================================================
 const proxyOsFile = asyncHandler(async (req, res) => {
   try {
@@ -325,9 +346,8 @@ const proxyOsFile = asyncHandler(async (req, res) => {
       return res.status(400).send('URL do arquivo é obrigatória.');
     }
 
-    // Tenta adivinhar o tipo de conteúdo pela URL
-    const contentType = mime.lookup(fileUrl) || 'application/octet-stream'; // Default genérico
-    console.log(`Proxying file: ${fileUrl} with Content-Type: ${contentType}`); // Log para debug
+    const contentType = mime.lookup(fileUrl) || 'application/octet-stream';
+    console.log(`Proxying file: ${fileUrl} with Content-Type: ${contentType}`);
 
     const response = await axios({
       method: 'GET',
@@ -335,30 +355,22 @@ const proxyOsFile = asyncHandler(async (req, res) => {
       responseType: 'stream',
     });
 
-    // Define o Content-Type na resposta para o navegador
     res.setHeader('Content-Type', contentType);
-
-    // Define Content-Disposition para tentar mostrar no navegador em vez de baixar (opcional)
-    // Pega o nome do arquivo da URL do Cloudinary
     const filename = path.basename(new URL(fileUrl).pathname);
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
 
-    // Envia o stream do arquivo para a resposta
     response.data.pipe(res);
-
   } catch (error) {
-    // Log detalhado do erro
     if (error.response) {
       console.error('Erro no proxy - Resposta do Axios:', error.response.status, error.response.statusText);
     } else if (error.request) {
       console.error('Erro no proxy - Sem resposta do Axios:', error.request);
     } else {
-      console.error('Erro no proxy - Erro de configuração Axios:', error.message);
+      console.error('Erro no proxy - Configuração Axios:', error.message);
     }
     res.status(500).send('Erro ao buscar o arquivo.');
   }
 });
-
 
 // =============================================================
 // getHistoryOSs
@@ -370,6 +382,7 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
 
   const query = { status: { $in: ['Aprovada', 'Reprovada', 'Finalizada', 'Arquivada'] } };
   const totalItems = await OS.countDocuments(query);
+
   const historyList = await OS.find(query)
     .populate('solicitante', 'name email sector')
     .populate('aprovador', 'name email')
@@ -380,7 +393,7 @@ const getHistoryOSs = asyncHandler(async (req, res) => {
   res.status(200).json({
     historyList,
     currentPage: page,
-    totalPages: Math.ceil(totalItems / limit)
+    totalPages: Math.ceil(totalItems / limit),
   });
 });
 
@@ -395,6 +408,7 @@ const acknowledgeOS = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('OS não encontrada.');
   }
+
   if (os.status !== 'Aguardando Ciência' || !os.type.includes('[Ciência]')) {
     res.status(400);
     throw new Error('Esta OS não está aguardando ciência ou não é do tipo Ciência.');
@@ -407,30 +421,32 @@ const acknowledgeOS = asyncHandler(async (req, res) => {
 
   try {
     if (os.solicitante) {
-      const notificationLink = `/os/${updatedOS._id}`;
-      const notificationMessage = `Sua OS de ciência "${updatedOS.title}" foi confirmada.`;
+      const link = `/os/${updatedOS._id}`;
+      const message = `Sua OS de ciência "${updatedOS.title}" foi confirmada.`;
       const frontendUrl = process.env.FRONTEND_URL || 'https://sistema-os-app.vercel.app';
+      const fullLink = `${frontendUrl}${link}`;
 
       await Notification.create({
         user: updatedOS.solicitante._id,
-        message: notificationMessage,
-        link: notificationLink
+        message,
+        link,
       });
 
       if (os.solicitante.email) {
-        const emailSubject = `Atualização da OS: ${updatedOS.title} foi Confirmada`;
-        const emailText = `${notificationMessage}\n\nPara ver a OS, acesse: ${frontendUrl}${notificationLink}`;
-        const emailHtml = `<p>${notificationMessage}</p><p><a href="${frontendUrl}${notificationLink}">Clique aqui para ver os detalhes</a></p>`;
-        sendEmail(os.solicitante.email, emailSubject, emailText, emailHtml);
+        const subject = `Atualização da OS: ${updatedOS.title} foi Confirmada`;
+        sendNotificationEmailJS(os.solicitante, subject, message, fullLink);
       }
     }
-  } catch (notificationError) {
-    console.error('Falha ao criar notificação de ciência:', notificationError);
+  } catch (err) {
+    console.error('Falha ao criar notificação de ciência:', err);
   }
 
   res.status(200).json(updatedOS);
 });
 
+// =============================================================
+// EXPORTS
+// =============================================================
 module.exports = {
   createOS,
   getOSs,
@@ -439,5 +455,5 @@ module.exports = {
   proxyOsFile,
   getHistoryOSs,
   getOSStats,
-  acknowledgeOS
+  acknowledgeOS,
 };

@@ -3,8 +3,9 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/userModel');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const sendEmail = require('../config/emailService');
+const axios = require('axios'); // <-- ADICIONADO: Para chamadas de API
 const { generateSixDigitCode } = require('../utils/generateCode');
+// const sendEmail = require('../config/emailService'); // <-- REMOVIDO: Não usamos mais Nodemailer
 
 // =============================================================
 // --- FUNÇÃO DE REGISTRO ORIGINAL (Via Postman/Script) ---
@@ -21,39 +22,70 @@ const loginUser = asyncHandler(async (req, res) => {
     // Verifica se é admin e se 2FA está habilitado
     if (user.role === 'admin' && user.isTwoFactorEnabled) {
       console.log(`Login 2FA iniciado para: ${user.email}`);
-      // 1. Gerar Código e Expiração
+      // 1. Gerar Código e Expiração (Sem alteração)
       const code = generateSixDigitCode();
-      const expires = new Date(Date.now() + 10 * 60 * 1000); // Código expira em 10 minutos
+      const expires = new Date(Date.now() + 10 * 60 * 1000);
 
-      // 2. Salvar Código e Expiração no Usuário
-      user.twoFactorCode = code; // Salva o código puro (ou hasheado se preferir mais segurança)
+      // 2. Salvar Código e Expiração no Usuário (Sem alteração)
+      user.twoFactorCode = code;
       user.twoFactorCodeExpires = expires;
       await user.save();
 
-      // 3. Enviar Código por Email
-      const emailSubject = 'Seu Código de Verificação 2FA - Sistema OS';
-      const emailText = `Seu código de verificação para o Sistema OS é: ${code}\nEste código expira em 10 minutos.`;
-      const emailHtml = `<p>Seu código de verificação para o Sistema OS é: <strong>${code}</strong></p><p>Este código expira em 10 minutos.</p>`;
+      // ===================================================
+      // --- INÍCIO: SUBSTITUIÇÃO DO NODEMAILER PELO EMAILJS ---
+      // ===================================================
 
-      // Envia o email (sem await para não bloquear a resposta)
-      sendEmail(user.email, emailSubject, emailText, emailHtml);
-      console.log(`Código 2FA enviado para: ${user.email}`);
+      // 3. Enviar Código por Email (Usando EmailJS)
+      const sendEmailJS = async (email, name, code) => {
 
-      // 4. Gerar Token Temporário (5 minutos de validade)
+        // Monta o payload para a API do EmailJS
+        const data = {
+          service_id: process.env.EMAILJS_SERVICE_ID,
+          template_id: process.env.EMAILJS_TEMPLATE_ID_2FA,
+          user_id: process.env.EMAILJS_PUBLIC_KEY, 
+          accessToken: process.env.EMAILJS_PRIVATE_KEY,
+          template_params: {
+            'to_email': email,
+            'to_name': name,
+            'code': code
+          }
+        };
+
+        try {
+          // Faz a chamada de API HTTPS para o EmailJS
+          await axios.post('https://api.emailjs.com/api/v1.0/email/send', data, {
+            headers: { 'Content-Type': 'application/json' }
+          });
+          console.log(`Código 2FA (EmailJS) enviado para: ${email}`);
+        } catch (error) {
+          // Log detalhado do erro
+          const errorMsg = error.response ? error.response.data : error.message;
+          console.error(`❌ Erro ao enviar email (EmailJS) para ${email}:`, errorMsg);
+        }
+      };
+
+      // Chama a função de envio do EmailJS (sem await, para não bloquear a resposta)
+      sendEmailJS(user.email, user.name, code);
+
+      // ===================================================
+      // --- FIM DA SUBSTITUIÇÃO ---
+      // ===================================================
+
+      // 4. Gerar Token Temporário (5 minutos de validade) (Sem alteração)
       const generateTempToken = (id) => {
         return jwt.sign({ id, needs2FA: true }, process.env.JWT_SECRET, { expiresIn: '5m' });
       };
 
-      // 5. Responder indicando que 2FA é necessário
+      // 5. Responder indicando que 2FA é necessário (Sem alteração)
       return res.json({
         twoFactorRequired: true,
         tempToken: generateTempToken(user._id),
-        message: 'Código de verificação enviado para seu e-mail.' // Mensagem para o frontend
+        message: 'Código de verificação enviado para seu e-mail.'
       });
     }
     // --- FIM LÓGICA 2FA ---
 
-    // Se não for admin com 2FA, proceder com login normal:
+    // Se não for admin com 2FA, proceder com login normal: (Sem alteração)
     const generateToken = (id) => {
       return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
     };
@@ -69,7 +101,7 @@ const loginUser = asyncHandler(async (req, res) => {
     });
 
   } else {
-    // Falha na autenticação (senha errada ou usuário não existe)
+    // Falha na autenticação (senha errada ou usuário não existe) (Sem alteração)
     res.status(401);
     throw new Error('Email ou senha inválidos');
   }
@@ -77,10 +109,8 @@ const loginUser = asyncHandler(async (req, res) => {
 
 // =============================================================
 // --- NOVA FUNÇÃO PARA VERIFICAR CÓDIGO 2FA DO LOGIN ---
+// (Sem alteração)
 // =============================================================
-// @desc    Verifica o código 2FA enviado por email durante o login
-// @route   POST /api/users/2fa/verify-login
-// @access  Public (mas requer token temporário)
 const verifyLogin2FAByEmail = asyncHandler(async (req, res) => {
   const { email, code, tempToken } = req.body;
 
@@ -125,6 +155,7 @@ const verifyLogin2FAByEmail = asyncHandler(async (req, res) => {
 
 // =============================================================
 // --- FUNÇÕES DE ADMINISTRAÇÃO ---
+// (Sem alteração)
 // =============================================================
 
 const adminRegisterUser = asyncHandler(async (req, res) => {
@@ -241,8 +272,6 @@ const deleteUser = asyncHandler(async (req, res) => {
     throw new Error('Usuário não encontrado');
   }
 
-  // Optional: Add checks to prevent self-deletion or deleting other admins
-
   try {
     await User.deleteOne({ _id: req.params.id });
     res.status(200).json({ message: 'Usuário removido com sucesso' });
@@ -255,14 +284,8 @@ const deleteUser = asyncHandler(async (req, res) => {
 // =============================================================
 // --- ROTA /me ---
 // =============================================================
-
-// @desc    Obtém o perfil do usuário logado
-// @route   GET /api/users/me
-// @access  Private
 const getCurrentUserProfile = asyncHandler(async (req, res) => {
-  // req.user já vem populado pelo middleware 'protect'
   if (req.user) {
-    // Retorna o objeto user sem a senha
     res.status(200).json({
       _id: req.user._id,
       name: req.user.name,
@@ -274,16 +297,11 @@ const getCurrentUserProfile = asyncHandler(async (req, res) => {
       updatedAt: req.user.updatedAt,
     });
   } else {
-    res.status(404);
+    res.status(4404);
     throw new Error('Usuário não encontrado');
   }
 });
 
-
-// =============================================================
-// --- EXPORTS ---
-// =============================================================
-// Exporta todas as funções, incluindo as originais e as novas
 module.exports = {
   loginUser,
   verifyLogin2FAByEmail,

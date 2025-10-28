@@ -16,13 +16,13 @@ dotenv.config({ path: __dirname + '/.env' });
 
 // Verificação automática das variáveis obrigatórias
 const requiredEnvVars = [
-  'MONGO_URI',
-  'JWT_SECRET',
-  'EMAIL_HOST',
-  'EMAIL_PORT',
-  'EMAIL_USER',
-  'EMAIL_PASS',
-  'EMAIL_FROM'
+  'MONGO_URI',
+  'JWT_SECRET',
+  'EMAILJS_SERVICE_ID',
+  'EMAILJS_PRIVATE_KEY',
+  'EMAILJS_PUBLIC_KEY',
+  'EMAILJS_TEMPLATE_ID_2FA',
+  'EMAILJS_TEMPLATE_ID_NOTIFICATION'
 ];
 
 const missingVars = requiredEnvVars.filter(v => !process.env[v]);
